@@ -1,0 +1,47 @@
+# Configuration
+
+The config file is optional.
+Without it, the built-in defaults apply, and usually only `journal_dir` (default `~/journal`) needs setting.
+
+[`config.example.toml`](../internal/config/config.example.toml) is the reference: it lists every setting with its default and explains it, including the date format specifiers.
+`journal init` and `journal config edit` write that file as your starter config.
+This page covers only what the example does not.
+
+## Where the file is
+
+`journal` reads the first of these:
+
+1. the file named by `$JOURNAL_CONFIG`
+2. `$XDG_CONFIG_HOME/journal/config.toml`
+3. `~/.config/journal/config.toml`
+
+| Command | What it does |
+|---|---|
+| `journal config path` | prints which file is read |
+| `journal config show` | prints the configuration in effect |
+| `journal config edit` | opens the file in your editor, creating it from the example if it is missing |
+
+The config is checked when it loads.
+A misspelt key, or a path format that could not be mapped back to a date, is an error that names the file and the setting.
+
+## Editor
+
+The editor is the first of these that is set:
+
+1. `[editor] cmd` in the config
+2. `$VISUAL`
+3. `$EDITOR`
+4. `nvim`
+
+`$VISUAL` and `$EDITOR` may include arguments, such as `code --wait`.
+
+## Linter
+
+`commit` lints the entry after appending the message.
+If the linter is not installed, `commit` prints a warning and carries on.
+If the linter runs and fails, the entry is put back as it was and nothing is committed.
+
+## Update notice
+
+The daily "new version" notice only appears in a terminal and outside CI.
+The check behind it runs in the background, so it never delays a command.
