@@ -4,6 +4,7 @@ package vcs
 import (
 	"context"
 	"fmt"
+	"path/filepath"
 	"strings"
 
 	"github.com/manningc33/journal/internal/run"
@@ -43,6 +44,26 @@ func Init(ctx context.Context, r run.Runner, dir string) (created bool, err erro
 		return false, fmt.Errorf("git init: %w: %s", err, out)
 	}
 	return true, nil
+}
+
+// Root is the top directory of the work tree, or "" if git cannot say.
+func (g *Repo) Root(ctx context.Context) string {
+	out, err := g.git(ctx, "rev-parse", "--show-toplevel")
+	if err != nil {
+		return ""
+	}
+	return filepath.FromSlash(strings.TrimSpace(string(out)))
+}
+
+// Identity reports whether git knows who the committer is. dir may be "" to
+// ask outside any repository. Without an identity every commit fails.
+func Identity(ctx context.Context, r run.Runner, dir string) error {
+	args := []string{"var", "GIT_COMMITTER_IDENT"}
+	if dir != "" {
+		args = append([]string{"-C", dir}, args...)
+	}
+	_, err := r.Capture(ctx, "git", args...)
+	return err
 }
 
 // Changed reports whether path, given relative to the repo's directory, has

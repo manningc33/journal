@@ -29,6 +29,25 @@ stdout '^✓ git: found on PATH$'
 stdout '^! editor: not checked, the config does not load$'
 stderr '^error: 1 check failed$'
 
+# A journal dir inside someone else's repository is called out, since
+# entries would be committed there.
+mkdir journal/nested
+env JOURNAL_CONFIG=$WORK/nested.toml
+exec journal doctor
+stdout '^! git repository: .*nested is inside the repository at .*journal, so entries are committed there$'
+
+# Without an identity git refuses to commit, so doctor warns.
+env JOURNAL_CONFIG=$WORK/config.toml
+env GIT_COMMITTER_NAME=
+env GIT_COMMITTER_EMAIL=
+env GIT_AUTHOR_NAME=
+env GIT_AUTHOR_EMAIL=
+env EMAIL=
+exec journal doctor
+stdout '^! git identity: git does not know who you are'
+env GIT_COMMITTER_NAME=Test
+env GIT_COMMITTER_EMAIL=test@example.com
+
 # No config at all is fine: the defaults are in use.
 env JOURNAL_CONFIG=$WORK/missing.toml
 env HOME=$WORK/home
@@ -56,6 +75,11 @@ cmd = "no-such-editor"
 
 [linter]
 enabled = false
+-- nested.toml --
+journal_dir = "$WORK/journal/nested"
+
+[linter]
+enabled = false
 -- invalid.toml --
 journal_dirr = "x"
 -- plain/keep.txt --
@@ -63,13 +87,15 @@ not a repository
 -- want-healthy.txt --
 ✓ config: $WORK${/}config.toml
 ✓ git: found on PATH
+✓ git identity: set
 ✓ journal dir: $WORK${/}journal
-✓ git repository: $WORK${/}journal is inside a git work tree
+✓ git repository: $WORK${/}journal
 ✓ editor: nvim (the fallback, since the config, $$VISUAL and $$EDITOR name none)
 ✓ linter: fake-linter (found on PATH)
 -- want-broken.txt --
 ✓ config: $WORK${/}broken.toml
 ✓ git: found on PATH
+✓ git identity: set
 ✓ journal dir: $WORK${/}plain
 ✗ git repository: $WORK${/}plain is not a git repository (run `git init` there first)
 ✗ editor: no-such-editor (from the config) not found on PATH

@@ -9,7 +9,8 @@ Both arguments are optional:
 
 The first argument is the file if it names an existing file. If it does not
 exist but looks like a path (it contains a path separator or ends in .md),
-the command fails. Otherwise every argument is message text.
+the command fails. Otherwise every argument is message text. To start a
+message with a dash and no file, put -- first: journal commit -- -5 pushups
 
 Only that one file is committed: other entries for the same day and anything
 else staged or modified in the journal repository are left as they are.

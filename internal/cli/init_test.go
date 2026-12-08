@@ -76,7 +76,7 @@ func TestInitWithDir(t *testing.T) {
 		t.Fatal(err)
 	}
 	want = "- " + dir + " already exists\n" +
-		"- " + dir + " is already inside a git repository\n" +
+		"- " + dir + " is already a git repository\n" +
 		"- config " + cfgPath + " already exists, left as it is\n" +
 		"\nNext: run `journal today` to write your first entry, and `journal doctor` to check the setup.\n"
 	if out.String() != want {
@@ -154,7 +154,7 @@ func TestInitInsideExistingRepoSkipsGitInit(t *testing.T) {
 	if len(fake.Find("git", "init")) != 0 {
 		t.Error("git init ran inside an existing repository")
 	}
-	if !strings.Contains(out.String(), "- "+dir+" is already inside a git repository\n") {
+	if !strings.Contains(out.String(), "- "+dir+" is already a git repository\n") {
 		t.Errorf("output =\n%s", out)
 	}
 }

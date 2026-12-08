@@ -85,10 +85,14 @@ func (a App) init(ctx context.Context, dir string) error {
 	if err != nil {
 		return err
 	}
-	if created {
+	switch parent := a.parentRepo(ctx, journalDir); {
+	case created:
 		a.done("initialized a git repository in %s", journalDir)
-	} else {
-		a.skipped("%s is already inside a git repository", journalDir)
+	case parent != "":
+		// Left alone on purpose, but said out loud: commits land in that repo.
+		fmt.Fprintf(a.Out, "! %s is inside the git repository at %s, so entries will be committed there; run `git init` in the journal directory if it should have its own\n", journalDir, parent)
+	default:
+		a.skipped("%s is already a git repository", journalDir)
 	}
 
 	if haveConfig {
@@ -106,6 +110,20 @@ func (a App) init(ctx context.Context, dir string) error {
 
 	fmt.Fprintln(a.Out, "\nNext: run `journal today` to write your first entry, and `journal doctor` to check the setup.")
 	return nil
+}
+
+// parentRepo returns the root of the work tree holding dir when that root is
+// some directory above dir, and "" when dir is the root or git cannot say.
+func (a App) parentRepo(ctx context.Context, dir string) string {
+	repo, err := vcs.Open(ctx, a.Runner, dir)
+	if err != nil {
+		return ""
+	}
+	root := repo.Root(ctx)
+	if root == "" || samePath(root, dir) {
+		return ""
+	}
+	return root
 }
 
 func (a App) done(format string, args ...any) {

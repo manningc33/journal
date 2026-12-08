@@ -75,6 +75,23 @@ func (a App) doctor(ctx context.Context) error {
 		r.ok("git", "found on PATH")
 	}
 
+	if gitErr != nil {
+		r.warn("git identity", "not checked, git is missing")
+	} else {
+		// Ask from the journal dir when there is one, so a repo-local identity counts.
+		identDir := ""
+		if cfgErr == nil {
+			if info, err := os.Stat(cfg.JournalDir); err == nil && info.IsDir() {
+				identDir = cfg.JournalDir
+			}
+		}
+		if err := vcs.Identity(ctx, a.Runner, identDir); err != nil {
+			r.warn("git identity", "git does not know who you are, so commits will fail; set user.name and user.email with `git config --global`")
+		} else {
+			r.ok("git identity", "set")
+		}
+	}
+
 	if cfgErr != nil {
 		// These all read the config, so there is nothing sound to check.
 		for _, name := range []string{"journal dir", "git repository", "editor", "linter"} {
@@ -104,8 +121,10 @@ func (a App) doctor(ctx context.Context) error {
 	default:
 		if _, err := vcs.Open(ctx, a.Runner, cfg.JournalDir); err != nil {
 			r.fail("git repository", "%v", err)
+		} else if parent := a.parentRepo(ctx, cfg.JournalDir); parent != "" {
+			r.warn("git repository", "%s is inside the repository at %s, so entries are committed there", cfg.JournalDir, parent)
 		} else {
-			r.ok("git repository", "%s is inside a git work tree", cfg.JournalDir)
+			r.ok("git repository", "%s", cfg.JournalDir)
 		}
 	}
 

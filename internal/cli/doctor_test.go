@@ -30,8 +30,9 @@ func TestDoctorHealthy(t *testing.T) {
 	}
 	want := "✓ config: " + cfgPath + "\n" +
 		"✓ git: found on PATH\n" +
+		"✓ git identity: set\n" +
 		"✓ journal dir: " + dir + "\n" +
-		"✓ git repository: " + dir + " is inside a git work tree\n" +
+		"✓ git repository: " + dir + "\n" +
 		"✓ editor: nvim (the fallback, since the config, $VISUAL and $EDITOR name none)\n" +
 		"✓ linter: markdownlint-cli2 (found on PATH)\n"
 	if out.String() != want {
@@ -76,6 +77,7 @@ func TestDoctorBrokenSetup(t *testing.T) {
 	}
 	want := "✓ config: " + cfgPath + "\n" +
 		"✓ git: found on PATH\n" +
+		"✓ git identity: set\n" +
 		"✓ journal dir: " + dir + "\n" +
 		"✗ git repository: " + dir + " is not a git repository (run `git init` there first)\n" +
 		"✗ editor: no-such-editor (from the config) not found on PATH\n" +
@@ -97,6 +99,7 @@ func TestDoctorBrokenConfig(t *testing.T) {
 	}
 	want := "✗ config: config " + cfgPath + ": unknown key: journal_dirr\n" +
 		"✗ git: not found on PATH\n" +
+		"! git identity: not checked, git is missing\n" +
 		"! journal dir: not checked, the config does not load\n" +
 		"! git repository: not checked, the config does not load\n" +
 		"! editor: not checked, the config does not load\n" +
