@@ -1,0 +1,160 @@
+package cli
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+
+	"github.com/spf13/cobra"
+
+	"github.com/manningc33/journal/internal/config"
+	"github.com/manningc33/journal/internal/editor"
+	"github.com/manningc33/journal/internal/linter"
+	"github.com/manningc33/journal/internal/vcs"
+)
+
+func newDoctorCmd(a App) *cobra.Command {
+	return &cobra.Command{
+		Use:   "doctor",
+		Short: "Check that the config, journal directory, git, editor and linter are in order",
+		Long: `Checks the setup and prints one line per check:
+
+  ✓  fine
+  !  a warning, or a check that could not run
+  ✗  a problem that will stop journal from working
+
+Exits non-zero if any check shows ✗.`,
+		Args:              cobra.NoArgs,
+		ValidArgsFunction: cobra.NoFileCompletions,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			return a.doctor(cmd.Context())
+		},
+	}
+}
+
+// report prints check lines and counts the failures.
+type report struct {
+	a      App
+	failed int
+}
+
+func (r *report) ok(name, format string, args ...any) {
+	fmt.Fprintf(r.a.Out, "✓ %s: %s\n", name, fmt.Sprintf(format, args...))
+}
+
+func (r *report) warn(name, format string, args ...any) {
+	fmt.Fprintf(r.a.Out, "! %s: %s\n", name, fmt.Sprintf(format, args...))
+}
+
+func (r *report) fail(name, format string, args ...any) {
+	r.failed++
+	fmt.Fprintf(r.a.Out, "✗ %s: %s\n", name, fmt.Sprintf(format, args...))
+}
+
+func (a App) doctor(ctx context.Context) error {
+	r := &report{a: a}
+
+	cfgPath := a.configPath()
+	cfg, cfgErr := a.config()
+	haveConfig, statErr := exists(cfgPath)
+	switch {
+	case cfgErr != nil:
+		// The error already names the file.
+		r.fail("config", "%v", cfgErr)
+	case statErr == nil && !haveConfig:
+		r.ok("config", "%s not found, using the defaults", cfgPath)
+	default:
+		r.ok("config", "%s", cfgPath)
+	}
+
+	_, gitErr := a.Runner.LookPath("git")
+	if gitErr != nil {
+		r.fail("git", "not found on PATH")
+	} else {
+		r.ok("git", "found on PATH")
+	}
+
+	if cfgErr != nil {
+		// These all read the config, so there is nothing sound to check.
+		for _, name := range []string{"journal dir", "git repository", "editor", "linter"} {
+			r.warn(name, "not checked, the config does not load")
+		}
+		return r.result()
+	}
+
+	dirOK := false
+	switch info, err := os.Stat(cfg.JournalDir); {
+	case errors.Is(err, os.ErrNotExist):
+		r.fail("journal dir", "%s does not exist (run `journal init`)", cfg.JournalDir)
+	case err != nil:
+		r.fail("journal dir", "%v", err)
+	case !info.IsDir():
+		r.fail("journal dir", "%s is not a directory", cfg.JournalDir)
+	default:
+		dirOK = true
+		r.ok("journal dir", "%s", cfg.JournalDir)
+	}
+
+	switch {
+	case gitErr != nil:
+		r.warn("git repository", "not checked, git is missing")
+	case !dirOK:
+		r.warn("git repository", "not checked, the journal dir is missing")
+	default:
+		if _, err := vcs.Open(ctx, a.Runner, cfg.JournalDir); err != nil {
+			r.fail("git repository", "%v", err)
+		} else {
+			r.ok("git repository", "%s is inside a git work tree", cfg.JournalDir)
+		}
+	}
+
+	a.checkEditor(r, cfg.Editor)
+	a.checkLinter(r, cfg.Linter)
+	return r.result()
+}
+
+func (a App) checkEditor(r *report, cfg config.EditorConfig) {
+	name, source, _, err := editor.Resolve(cfg, a.getenv)
+	if err != nil {
+		r.fail("editor", "%v", err)
+		return
+	}
+	from := map[string]string{
+		editor.SourceConfig:   "from the config",
+		editor.SourceVisual:   "from $VISUAL",
+		editor.SourceEditor:   "from $EDITOR",
+		editor.SourceFallback: "the fallback, since the config, $VISUAL and $EDITOR name none",
+	}[source]
+	if _, err := a.Runner.LookPath(name); err != nil {
+		r.fail("editor", "%s (%s) not found on PATH", name, from)
+		return
+	}
+	r.ok("editor", "%s (%s)", name, from)
+}
+
+func (a App) checkLinter(r *report, cfg config.LinterConfig) {
+	if !cfg.Enabled {
+		r.ok("linter", "disabled")
+		return
+	}
+	path, fallback, ok := linter.Find(a.Runner, cfg)
+	switch {
+	case !ok:
+		r.warn("linter", "%s not found on PATH or at the fallback path; commit will skip linting", cfg.Cmd)
+	case fallback:
+		r.ok("linter", "%s (at the fallback path %s)", cfg.Cmd, path)
+	default:
+		r.ok("linter", "%s (found on PATH)", cfg.Cmd)
+	}
+}
+
+func (r *report) result() error {
+	switch r.failed {
+	case 0:
+		return nil
+	case 1:
+		return errors.New("1 check failed")
+	}
+	return fmt.Errorf("%d checks failed", r.failed)
+}

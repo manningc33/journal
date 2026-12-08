@@ -29,9 +29,40 @@ func Open(ctx context.Context, r run.Runner, dir string) (*Repo, error) {
 	return g, nil
 }
 
-// CommitFile commits path as it is on disk and nothing else: whatever else is
-// staged or modified stays as it was. committed can be true alongside an error
-// when git failed only after writing the commit.
+// Init makes dir a git repository unless it is already inside a work tree.
+// created reports whether `git init` ran.
+func Init(ctx context.Context, r run.Runner, dir string) (created bool, err error) {
+	if _, err := r.LookPath("git"); err != nil {
+		return false, fmt.Errorf("git not found on PATH: %w", err)
+	}
+	g := &Repo{r: r, dir: dir}
+	if out, err := g.git(ctx, "rev-parse", "--is-inside-work-tree"); err == nil && strings.TrimSpace(string(out)) == "true" {
+		return false, nil
+	}
+	if out, err := g.git(ctx, "init", "-q"); err != nil {
+		return false, fmt.Errorf("git init: %w: %s", err, out)
+	}
+	return true, nil
+}
+
+// Changed reports whether path, given relative to the repo's directory, has
+// uncommitted changes: it is untracked, modified or staged.
+func (g *Repo) Changed(ctx context.Context, path string) (bool, error) {
+	out, err := g.git(ctx, "status", "--porcelain", "--untracked-files=all", "--", path)
+	if err != nil {
+		return false, fmt.Errorf("git status: %w: %s", err, out)
+	}
+	return len(strings.TrimSpace(string(out))) > 0, nil
+}
+
+// CommitFile commits path, given relative to the repo's directory, and
+// nothing else: whatever else is staged or modified stays as it was. The
+// commit holds the file as it is on disk, including for an untracked or
+// partially staged file.
+//
+// committed reports whether a commit was recorded. It can be true alongside
+// an error when git failed only after writing the commit. When it is false
+// the index is left as it was before the call.
 func (g *Repo) CommitFile(ctx context.Context, message, path string) (committed bool, err error) {
 	// Cleanup and the checks after a failure must run even once ctx is cancelled.
 	bg := context.WithoutCancel(ctx)

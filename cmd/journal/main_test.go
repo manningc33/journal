@@ -23,9 +23,10 @@ func TestMain(m *testing.M) {
 		"journal": func() {
 			os.Exit(realMain(os.Args[1:], os.Stdout, os.Stderr, os.Getenv, scriptClock()))
 		},
-		// nvim is the default editor; fake-editor is one journal knows nothing about.
-		"nvim":        func() { record("editor") },
-		"fake-editor": func() { record("editor") },
+		// nvim is the default editor, so scripts with no [editor] section
+		// exercise the default path; fake-editor is one journal knows nothing about.
+		"nvim":        func() { record("editor"); writeIfAsked() },
+		"fake-editor": func() { record("editor"); writeIfAsked() },
 		"fake-linter": func() {
 			record("linter")
 			failIfAsked()
@@ -81,7 +82,26 @@ func failIfAsked() {
 	os.Exit(1)
 }
 
-// record appends its arguments, one per line, to $WORK/<name>.log.
+// writeIfAsked makes the fake editor save the contents of the file named by
+// FAKE_EDITOR_SAVES over the file it was opened on, the way a user typing a
+// commit message or a config would.
+func writeIfAsked() {
+	src := os.Getenv("FAKE_EDITOR_SAVES")
+	if src == "" {
+		return
+	}
+	text, err := os.ReadFile(src)
+	if err == nil {
+		err = os.WriteFile(os.Args[len(os.Args)-1], text, 0o644)
+	}
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(2)
+	}
+}
+
+// record stands in for an external tool: it appends its arguments, one per
+// line, to $WORK/<name>.log so a script can assert how it was invoked.
 func record(name string) {
 	f, err := os.OpenFile(filepath.Join(os.Getenv("WORK"), name+".log"), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
 	if err != nil {

@@ -1,11 +1,11 @@
 # commit validates the entry before touching it.
 exec git init -q -b main journal
 
-# Missing arguments.
+# With no file, commit means today's entry, and there is none yet.
 ! exec journal commit
-stderr '^error: usage: journal commit <file.md> <message>$'
-! exec journal commit journal/2026/06-jun/28-sun.md
-stderr '^error: usage: journal commit <file.md> <message>$'
+stderr '^error: no entry for today \(.*28-sun.md\); run .journal today. first$'
+! exec journal commit some words
+stderr '^error: no entry for today'
 
 # A file that does not exist.
 ! exec journal commit journal/2026/06-jun/29-mon.md msg

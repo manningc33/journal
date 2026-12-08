@@ -33,22 +33,52 @@ func Open(ctx context.Context, r run.Runner, cfg config.EditorConfig, getenv fun
 	return r.Interactive(ctx, name, args...)
 }
 
-// The editor is cfg.Cmd, else $VISUAL, else $EDITOR (which may carry arguments),
-// else Fallback. Unset cfg.Args means "+{line}" for editors in plusLine and
-// just the file for any other.
+// OpenPlain launches the editor on a file that is not an entry, such as a
+// commit message or the config. See PlainCommand.
+func OpenPlain(ctx context.Context, r run.Runner, cfg config.EditorConfig, getenv func(string) string, file string) error {
+	name, args, err := PlainCommand(cfg, getenv, file)
+	if err != nil {
+		return err
+	}
+	return r.Interactive(ctx, name, args...)
+}
+
+// Command returns the editor invocation for file.
+//
+// The editor is cfg.Cmd, else $VISUAL, else $EDITOR, else Fallback. The
+// environment variables may carry arguments ("code --wait").
+//
+// cfg.Args, when set, is used as written: {line} becomes the cursor line and
+// {file} the path, which is appended if no argument mentions it. When unset,
+// editors known to accept +N get "+{line}" and any other gets just the file.
 func Command(cfg config.EditorConfig, getenv func(string) string, file string) (name string, args []string, err error) {
-	name, args, err = resolve(cfg.Cmd, getenv)
+	name, _, args, err = Resolve(cfg, getenv)
 	if err != nil {
 		return "", nil, err
 	}
-
 	tmpl := cfg.Args
 	if tmpl == nil && plusLine[baseName(name)] {
 		tmpl = []string{"+{line}"}
 	}
+	return name, append(args, fill(tmpl, cfg.Line, file)...), nil
+}
+
+// PlainCommand is Command without the cursor line: unset args mean just the
+// file, and explicit args (which may carry flags like --wait) see {line} as 1.
+func PlainCommand(cfg config.EditorConfig, getenv func(string) string, file string) (name string, args []string, err error) {
+	name, _, args, err = Resolve(cfg, getenv)
+	if err != nil {
+		return "", nil, err
+	}
+	return name, append(args, fill(cfg.Args, 1, file)...), nil
+}
+
+// fill substitutes the placeholders in tmpl, appending file if none names it.
+func fill(tmpl []string, line int, file string) []string {
+	var args []string
 	hasFile := false
 	for _, a := range tmpl {
-		a = strings.ReplaceAll(a, "{line}", strconv.Itoa(cfg.Line))
+		a = strings.ReplaceAll(a, "{line}", strconv.Itoa(line))
 		if strings.Contains(a, "{file}") {
 			a = strings.ReplaceAll(a, "{file}", file)
 			hasFile = true
@@ -58,23 +88,33 @@ func Command(cfg config.EditorConfig, getenv func(string) string, file string) (
 	if !hasFile {
 		args = append(args, file)
 	}
-	return name, args, nil
+	return args
 }
 
-func resolve(cmd string, getenv func(string) string) (string, []string, error) {
-	if cmd != "" {
-		return cmd, nil, nil
+// Where an editor came from, as reported by Resolve.
+const (
+	SourceConfig   = "config"
+	SourceVisual   = "$VISUAL"
+	SourceEditor   = "$EDITOR"
+	SourceFallback = "fallback"
+)
+
+// Resolve picks the editor, says where it came from (a Source constant) and
+// returns any arguments its environment variable carries.
+func Resolve(cfg config.EditorConfig, getenv func(string) string) (name, source string, args []string, err error) {
+	if cfg.Cmd != "" {
+		return cfg.Cmd, SourceConfig, nil, nil
 	}
 	for _, key := range []string{"VISUAL", "EDITOR"} {
 		words, err := split(getenv(key), runtime.GOOS != "windows")
 		if err != nil {
-			return "", nil, fmt.Errorf("$%s: %w", key, err)
+			return "", "", nil, fmt.Errorf("$%s: %w", key, err)
 		}
 		if len(words) > 0 {
-			return words[0], words[1:], nil
+			return words[0], "$" + key, words[1:], nil
 		}
 	}
-	return Fallback, nil, nil
+	return Fallback, SourceFallback, nil, nil
 }
 
 func baseName(name string) string {

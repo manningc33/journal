@@ -3,10 +3,12 @@
 package config
 
 import (
+	_ "embed"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
 
@@ -75,20 +77,32 @@ func Defaults() Config {
 	}
 }
 
-func DefaultPath() string {
-	dir := os.Getenv("XDG_CONFIG_HOME")
+//go:embed config.example.toml
+var example string
+
+// Example returns the commented starter config. Every value in it is the
+// built-in default.
+func Example() string { return example }
+
+// ExampleWithDir is Example with journal_dir set to dir.
+func ExampleWithDir(dir string) string {
+	return strings.Replace(example, `journal_dir = "~/journal"`, "journal_dir = "+TOMLString(dir), 1)
+}
+
+// DefaultPath returns the XDG-aware config location.
+func DefaultPath(getenv func(string) string) string {
+	dir := getenv("XDG_CONFIG_HOME")
 	if dir == "" {
-		dir = filepath.Join(home(), ".config")
+		dir = filepath.Join(home(getenv), ".config")
 	}
 	return filepath.Join(dir, "journal", "config.toml")
 }
 
-// An empty path uses DefaultPath. A missing file is not an error: the defaults are used.
-func Load(path string) (Config, error) {
+// Load reads configuration from path, layering it over Defaults. A missing
+// file is not an error (defaults are used). getenv expands ~ and $VARS in
+// paths. Every problem is reported here, prefixed with the file and the key.
+func Load(path string, getenv func(string) string) (Config, error) {
 	cfg := Defaults()
-	if path == "" {
-		path = DefaultPath()
-	}
 	fail := func(err error) (Config, error) {
 		return cfg, fmt.Errorf("config %s: %w", path, err)
 	}
@@ -109,8 +123,8 @@ func Load(path string) (Config, error) {
 	}
 
 	// Expand first, so a journal_dir that is only an unset $VAR is caught.
-	cfg.JournalDir = expandPath(cfg.JournalDir)
-	cfg.Linter.FallbackPath = expandPath(cfg.Linter.FallbackPath)
+	cfg.JournalDir = expandPath(cfg.JournalDir, getenv)
+	cfg.Linter.FallbackPath = expandPath(cfg.Linter.FallbackPath, getenv)
 	if err := cfg.validate(); err != nil {
 		return fail(err)
 	}
@@ -155,21 +169,31 @@ func (c Config) validate() error {
 	return c.Format.Validate()
 }
 
-func expandPath(p string) string {
+// expandPath resolves a leading ~ and any $ENV references.
+func expandPath(p string, getenv func(string) string) string {
 	if p == "" {
 		return p
 	}
-	p = os.ExpandEnv(p)
+	p = os.Expand(p, getenv)
 	switch {
 	case p == "~":
-		return home()
+		return home(getenv)
 	case strings.HasPrefix(p, "~/"), filepath.Separator == '\\' && strings.HasPrefix(p, `~\`):
-		return filepath.Join(home(), p[2:])
+		return filepath.Join(home(getenv), p[2:])
 	}
 	return p
 }
 
-func home() string {
+// home is the user's home directory, read from the same variables
+// os.UserHomeDir uses, with that function as the fallback.
+func home(getenv func(string) string) string {
+	key := "HOME"
+	if runtime.GOOS == "windows" {
+		key = "USERPROFILE"
+	}
+	if h := getenv(key); h != "" {
+		return h
+	}
 	h, _ := os.UserHomeDir()
 	return h
 }

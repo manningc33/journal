@@ -1,0 +1,76 @@
+# doctor reports each part of the setup and fails only on real problems.
+exec git init -q -b main journal
+exec journal doctor
+cmpenv stdout want-healthy.txt
+
+# Warnings alone do not fail: a missing linter only means commit skips linting.
+env JOURNAL_CONFIG=$WORK/no-linter.toml
+exec journal doctor
+stdout '^! linter: no-such-linter not found on PATH or at the fallback path; commit will skip linting$'
+
+# The editor line says where the editor came from.
+env JOURNAL_CONFIG=$WORK/config.toml
+env EDITOR='fake-editor --wait'
+exec journal doctor
+stdout '^✓ editor: fake-editor \(from \$EDITOR\)$'
+env EDITOR=
+
+# Problems are marked, counted and exit non-zero.
+env JOURNAL_CONFIG=$WORK/broken.toml
+! exec journal doctor
+cmpenv stdout want-broken.txt
+stderr '^error: 2 checks failed$'
+
+# A config that does not load is reported without hiding the git check.
+env JOURNAL_CONFIG=$WORK/invalid.toml
+! exec journal doctor
+stdout '^✗ config: config .*invalid.toml: unknown key: journal_dirr$'
+stdout '^✓ git: found on PATH$'
+stdout '^! editor: not checked, the config does not load$'
+stderr '^error: 1 check failed$'
+
+# No config at all is fine: the defaults are in use.
+env JOURNAL_CONFIG=$WORK/missing.toml
+env HOME=$WORK/home
+env USERPROFILE=$WORK/home
+! exec journal doctor
+stdout '^✓ config: .*missing.toml not found, using the defaults$'
+stdout '^✗ journal dir: .*home.journal does not exist \(run .journal init.\)$'
+
+-- config.toml --
+journal_dir = "$WORK/journal"
+
+[linter]
+cmd = "fake-linter"
+-- no-linter.toml --
+journal_dir = "$WORK/journal"
+
+[linter]
+cmd = "no-such-linter"
+fallback_path = ""
+-- broken.toml --
+journal_dir = "$WORK/plain"
+
+[editor]
+cmd = "no-such-editor"
+
+[linter]
+enabled = false
+-- invalid.toml --
+journal_dirr = "x"
+-- plain/keep.txt --
+not a repository
+-- want-healthy.txt --
+✓ config: $WORK${/}config.toml
+✓ git: found on PATH
+✓ journal dir: $WORK/journal
+✓ git repository: $WORK/journal is inside a git work tree
+✓ editor: nvim (the fallback, since the config, $$VISUAL and $$EDITOR name none)
+✓ linter: fake-linter (found on PATH)
+-- want-broken.txt --
+✓ config: $WORK${/}broken.toml
+✓ git: found on PATH
+✓ journal dir: $WORK/plain
+✗ git repository: $WORK/plain is not a git repository (run `git init` there first)
+✗ editor: no-such-editor (from the config) not found on PATH
+✓ linter: disabled

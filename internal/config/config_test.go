@@ -3,13 +3,14 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
 )
 
 func TestLoadMissingFileUsesDefaults(t *testing.T) {
-	cfg, err := Load(filepath.Join(t.TempDir(), "nope.toml"))
+	cfg, err := Load(filepath.Join(t.TempDir(), "nope.toml"), os.Getenv)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -37,7 +38,7 @@ enabled = false
 	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	cfg, err := Load(path)
+	cfg, err := Load(path, os.Getenv)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -77,7 +78,7 @@ func TestExpandPath(t *testing.T) {
 		cases[`~\journal`] = filepath.Join(home, "journal")
 	}
 	for in, want := range cases {
-		if got := expandPath(in); got != want {
+		if got := expandPath(in, os.Getenv); got != want {
 			t.Errorf("expandPath(%q) = %q, want %q", in, got, want)
 		}
 	}
@@ -87,13 +88,13 @@ func TestDefaultPath(t *testing.T) {
 	home := t.TempDir()
 	setHome(t, home)
 	t.Setenv("XDG_CONFIG_HOME", "")
-	if got, want := DefaultPath(), filepath.Join(home, ".config", "journal", "config.toml"); got != want {
-		t.Errorf("DefaultPath() = %q, want %q", got, want)
+	if got, want := DefaultPath(os.Getenv), filepath.Join(home, ".config", "journal", "config.toml"); got != want {
+		t.Errorf("DefaultPath(os.Getenv) = %q, want %q", got, want)
 	}
 	xdg := t.TempDir()
 	t.Setenv("XDG_CONFIG_HOME", xdg)
-	if got, want := DefaultPath(), filepath.Join(xdg, "journal", "config.toml"); got != want {
-		t.Errorf("DefaultPath() with XDG = %q, want %q", got, want)
+	if got, want := DefaultPath(os.Getenv), filepath.Join(xdg, "journal", "config.toml"); got != want {
+		t.Errorf("DefaultPath(os.Getenv) with XDG = %q, want %q", got, want)
 	}
 }
 
@@ -101,7 +102,7 @@ func TestLoadDefaultPathAndHomeExpansion(t *testing.T) {
 	home := t.TempDir()
 	setHome(t, home)
 	t.Setenv("XDG_CONFIG_HOME", "")
-	cfg, err := Load("")
+	cfg, err := Load(DefaultPath(os.Getenv), os.Getenv)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -118,13 +119,13 @@ func TestLoadRejectsBadFile(t *testing.T) {
 	if err := os.WriteFile(path, []byte("journal_dir = [not toml"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Load(path); err == nil {
+	if _, err := Load(path, os.Getenv); err == nil {
 		t.Error("expected an error for invalid TOML")
 	}
 	if err := os.WriteFile(path, []byte(`journal_dir = ""`), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Load(path); err == nil {
+	if _, err := Load(path, os.Getenv); err == nil {
 		t.Error("expected an error for an empty journal_dir")
 	}
 }
@@ -156,7 +157,7 @@ func TestLoadValidates(t *testing.T) {
 			if err := os.WriteFile(path, []byte(tc.body+"\n"), 0o644); err != nil {
 				t.Fatal(err)
 			}
-			_, err := Load(path)
+			_, err := Load(path, os.Getenv)
 			if err == nil {
 				t.Fatal("expected an error")
 			}
@@ -182,7 +183,7 @@ func TestLoadAcceptsValidVariations(t *testing.T) {
 			if err := os.WriteFile(path, []byte(body+"\n"), 0o644); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := Load(path); err != nil {
+			if _, err := Load(path, os.Getenv); err != nil {
 				t.Errorf("unexpected error: %v", err)
 			}
 		})
@@ -195,7 +196,7 @@ func TestLoadEditorArgs(t *testing.T) {
 	if err := os.WriteFile(path, []byte("[editor]\nargs = []\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	cfg, err := Load(path)
+	cfg, err := Load(path, os.Getenv)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -232,7 +233,7 @@ func TestLoadRejectsBadFormats(t *testing.T) {
 		if err := os.WriteFile(path, []byte("[format]\n"+line+"\n"), 0o644); err != nil {
 			t.Fatal(err)
 		}
-		_, err := Load(path)
+		_, err := Load(path, os.Getenv)
 		if err == nil || !strings.Contains(err.Error(), want) || !strings.Contains(err.Error(), path) {
 			t.Errorf("Load with %s: error = %v, want it to name the file and %q", line, err, want)
 		}
@@ -248,11 +249,85 @@ func TestRenderKeepsLiterals(t *testing.T) {
 }
 
 func TestExampleConfigLoads(t *testing.T) {
-	cfg, err := Load(filepath.Join("..", "..", "config.example.toml"))
+	cfg, err := Load("config.example.toml", os.Getenv)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if cfg.Commit.VariantTag != VariantTagOff || cfg.Commit.VariantTag != Defaults().Commit.VariantTag {
 		t.Errorf("example variant_tag = %q, want the default %q", cfg.Commit.VariantTag, VariantTagOff)
+	}
+}
+
+// Every value in the example is the built-in default, so init's starter
+// config changes nothing until it is edited.
+func TestExampleMatchesDefaults(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.toml")
+	if err := os.WriteFile(path, []byte(Example()), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	got, err := Load(path, os.Getenv)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, err := Load(filepath.Join(t.TempDir(), "missing.toml"), os.Getenv)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("example config = %+v, want the defaults %+v", got, want)
+	}
+}
+
+func TestExampleWithDir(t *testing.T) {
+	for _, dir := range []string{"/srv/notes", `C:\Users\me\my "journal"`, "/tmp/it's here"} {
+		path := filepath.Join(t.TempDir(), "config.toml")
+		if err := os.WriteFile(path, []byte(ExampleWithDir(dir)), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		cfg, err := Load(path, func(string) string { return "" })
+		if err != nil {
+			t.Fatalf("%s: %v", dir, err)
+		}
+		if cfg.JournalDir != dir {
+			t.Errorf("journal_dir = %q, want %q", cfg.JournalDir, dir)
+		}
+	}
+}
+
+// TOML output must load back to the same config, including the difference
+// between unset editor args and an empty list.
+func TestTOMLRoundTrips(t *testing.T) {
+	noEnv := func(string) string { return "" }
+	custom := Defaults()
+	custom.JournalDir = `/srv/my "notes"`
+	custom.Editor = EditorConfig{Cmd: "code", Args: []string{"--wait", "--goto", "{file}:{line}"}, Line: 7}
+	custom.Linter = LinterConfig{Enabled: false, Cmd: "", Args: []string{}, FallbackPath: ""}
+	custom.Format.Header = "# %A\t%F"
+	custom.Format.Transform = TransformConfig{}
+	custom.Commit = CommitConfig{AppendFormat: "\n---\n{message}\n", VariantTag: VariantTagFraction}
+
+	noArgs := Defaults()
+	noArgs.JournalDir = "/srv/notes"
+	noArgs.Linter.FallbackPath = ""
+	noArgs.Editor.Args = []string{}
+
+	plain := Defaults()
+	plain.JournalDir = "/srv/notes"
+	plain.Linter.FallbackPath = "/opt/lint"
+
+	for name, want := range map[string]Config{"defaults": plain, "custom": custom, "empty args": noArgs} {
+		t.Run(name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "config.toml")
+			if err := os.WriteFile(path, []byte(want.TOML()), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			got, err := Load(path, noEnv)
+			if err != nil {
+				t.Fatalf("%v\n%s", err, want.TOML())
+			}
+			if !reflect.DeepEqual(got, want) {
+				t.Errorf("loaded %+v, want %+v\n%s", got, want, want.TOML())
+			}
+		})
 	}
 }

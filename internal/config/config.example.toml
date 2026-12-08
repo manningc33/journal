@@ -1,9 +1,11 @@
 # journal configuration
 #
-# Copy to ~/.config/journal/config.toml (or set $XDG_CONFIG_HOME) and edit.
-# Every value below is also the built-in default, so a missing file behaves
-# exactly like this example. Unknown keys are an error. Date patterns use strftime-style tokens, the same
-# ones you'd pass to `date +...`.
+# `journal init` and `journal config edit` write this file to
+# ~/.config/journal/config.toml (or under $XDG_CONFIG_HOME); `journal config
+# path` prints where. Every value below is also the built-in default, so a
+# missing file behaves exactly like this example. Unknown keys are an error.
+# Date patterns use strftime-style tokens, the same ones you'd pass to
+# `date +...`.
 #
 # This file reproduces the original today.sh / jcommit.sh setup 1:1.
 

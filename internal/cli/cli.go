@@ -67,12 +67,24 @@ Opens dated markdown entries in your editor and records them as git commits.`,
 	root.SetVersionTemplate("{{.Version}}\n")
 	root.AddCommand(
 		newTodayCmd(a),
+		newOpenCmd(a),
 		newCommitCmd(a),
+		newInitCmd(a),
+		newDoctorCmd(a),
+		newConfigCmd(a),
 		newVersionCmd(a),
 	)
 	return root
 }
 
+// configPath is the config file in use, whether or not it exists.
+func (a App) configPath() string {
+	if a.ConfigPath != "" {
+		return a.ConfigPath
+	}
+	return config.DefaultPath(a.getenv)
+}
+
 func (a App) config() (config.Config, error) {
-	return config.Load(a.ConfigPath)
+	return config.Load(a.configPath(), a.getenv)
 }

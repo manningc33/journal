@@ -1,19 +1,12 @@
 package cli
 
 import (
-	"context"
-	"errors"
 	"fmt"
-	"os"
-	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
 
 	"github.com/spf13/cobra"
-
-	"github.com/manningc33/journal/internal/editor"
-	"github.com/manningc33/journal/internal/entry"
 )
 
 var offsetRe = regexp.MustCompile(`^-(\d+)$`)
@@ -52,10 +45,10 @@ func newTodayCmd(a App) *cobra.Command {
 			if extra := cmd.Flags().Args(); len(extra) > 0 {
 				return fmt.Errorf("unexpected argument %q (run `journal today -h`)", extra[0])
 			}
-			return a.today(cmd.Context(), days, forceNew)
+			return a.openEntry(cmd.Context(), a.now().AddDate(0, 0, -days), forceNew)
 		},
 	}
-	cmd.Flags().BoolVarP(&forceNew, "new", "n", false, "create an additional new entry for the day (28-sun2.md, 28-sun3.md, ...)")
+	cmd.Flags().BoolVarP(&forceNew, "new", "n", false, newFlagUsage)
 	return cmd
 }
 
@@ -80,39 +73,4 @@ func parseFlags(cmd *cobra.Command, args []string) error {
 	cmd.DisableFlagParsing = false
 	defer func() { cmd.DisableFlagParsing = true }()
 	return cmd.ParseFlags(args)
-}
-
-func (a App) today(ctx context.Context, days int, forceNew bool) error {
-	cfg, err := a.config()
-	if err != nil {
-		return err
-	}
-
-	date := a.now().AddDate(0, 0, -days)
-	e := entry.For(cfg.JournalDir, date, cfg.Format)
-	if err := os.MkdirAll(e.Dir, 0o755); err != nil {
-		return err
-	}
-
-	target := e.Path
-	if forceNew {
-		target = nextVariant(e.Dir, filepath.Base(e.Path))
-	}
-	if _, err := os.Stat(target); errors.Is(err, os.ErrNotExist) {
-		if err := os.WriteFile(target, []byte(e.NewContents(cfg.Format)), 0o644); err != nil {
-			return err
-		}
-	} else if err != nil {
-		return err
-	}
-	return editor.Open(ctx, a.Runner, cfg.Editor, a.getenv, target)
-}
-
-func nextVariant(dir, canonicalBase string) string {
-	for n := 1; ; n++ {
-		p := filepath.Join(dir, entry.VariantName(canonicalBase, n))
-		if _, err := os.Stat(p); errors.Is(err, os.ErrNotExist) {
-			return p
-		}
-	}
 }

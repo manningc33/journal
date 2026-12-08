@@ -31,10 +31,12 @@ The golangci-lint version is pinned in `.golangci-lint-version`, read by both th
 
 ## Architecture
 
-Single binary built on cobra, with `today` / `commit` / `version` subcommands.
+Single binary built on cobra, with `today` / `open` / `commit` / `init` / `doctor` / `config` / `version` subcommands.
 The entrypoint (`cmd/journal`) and `internal/cli` only parse args and orchestrate.
-`internal/cli` has one file per command, each a `newXCmd(a App)` constructor registered in `NewRootCmd` (`cli.go`).
-`today -N` is not a real flag, so `today` disables cobra's flag parsing and handles its args in `today.go`.
+`internal/cli` has one file per command (`today.go`, `open.go`, `commit.go`, `init.go`, `doctor.go`, `config.go`, `version.go`), each a `newXCmd(a App)` constructor registered in `NewRootCmd` (`cli.go`).
+`-N` is not a real flag, so `today` and `open` disable cobra's flag parsing and handle their args themselves.
+`today` is a shortcut over `App.openEntry` in `open.go`; the two must stay byte-identical for the same day.
+`commit [file] [message]`: `splitCommitArgs` decides whether the first argument is the file, `todaysEntry` picks the default entry, and `editMessage` reads the message from the editor.
 All logic lives in small, single-purpose packages:
 
 - `internal/datefmt` - strftime formatting and parsing, a thin wrapper over `github.com/itchyny/timefmt-go`. Do not hand-roll date code here.
@@ -46,12 +48,15 @@ All logic lives in small, single-purpose packages:
   `DateFromPath` validates a path by **re-deriving the canonical path from the parsed date and comparing** - this is the layout check (`datefmt.Parse` is lenient about case, spaces and impossible dates, so don't rely on it alone; see the round-trip instead).
   `Format.Validate` runs that same check over sample dates, so a format that loads is one every date round-trips through.
 - `internal/config` - loads TOML over `Defaults()` (which encodes the original scripts' behavior); a missing file is not an error.
+  `config.example.toml` lives here and is embedded (`config.Example`): it is the README's reference, the starter config `init` and `config edit` write, and a test asserts it equals the defaults.
+  `Config.TOML` renders the config for `config show`; when adding a setting, add it there, to the example and to the struct.
   **All config validation happens in `config.Load`**: unknown keys, the sanity checks in `Config.validate`, and `entry.Format.Validate`.
   Errors read `config <path>: <key>: <problem>`.
   `config` imports `entry`, never the other way round.
 - `internal/editor`, `internal/linter`, `internal/vcs` - the three side effects.
   `editor.Command` picks the editor: `[editor] cmd`, then `$VISUAL`, then `$EDITOR`, then `nvim`.
   With `[editor] args` unset, only editors in its `plusLine` list get `+{line}`.
+  Files that are not entries (the commit message, the config) open through `editor.OpenPlain`, which adds no cursor line.
 - `internal/run` - `Runner` interface wrapping `os/exec`. `run.Fake` (non-test
   file, so it's shared) records calls; this is how the side-effecting packages
   and `cli` are tested without spawning processes.
@@ -62,7 +67,7 @@ All logic lives in small, single-purpose packages:
 - **Unit tests** sit next to the code and never spawn real tools: side effects go through `run.Fake`.
   `Fake.Handler` scripts the result of each call (for example git add succeeds, git commit fails), and `Fake.Find` picks out recorded calls.
 - **The environment** is `App.Getenv` (nil means empty), passed down from `main`.
-  Read variables through it, not `os.Getenv`.
+  Read variables through it, not `os.Getenv`; `config.Load` and `config.DefaultPath` take it as a parameter.
 - **The clock** is `App.Now`.
   Tests fix it (`testNow` in `internal/cli/cli_test.go` is the parity example, 2026-06-28 16:43), so no test may call `time.Now` to work out an expected path.
 - **End-to-end scripts** live in `cmd/journal/testdata/script/*.txtar` and run the real CLI against real git through testscript.
@@ -70,6 +75,7 @@ All logic lives in small, single-purpose packages:
   Run one with `go test ./cmd/journal -run 'TestScripts/<file name without .txtar>'`.
 - In a script, `journal` is the real CLI with its clock read from `JOURNAL_TEST_NOW` (RFC 3339, defaults to the parity example).
   `nvim` (the default editor, faked), `fake-editor` and `fake-linter` record their arguments to `$WORK/editor.log` and `$WORK/linter.log`.
+  Set `FAKE_EDITOR_SAVES` to a file and the fake editors save its contents over the file they are opened on, which is how a script "types" a commit message or a config.
   Write expected paths with `${/}` and compare with `cmpenv`, because CI also runs on Windows.
 - CI runs the tests on Linux, macOS and Windows.
   Build paths with `filepath.Join`, and write paths into TOML test configs as literal strings (single quotes).
@@ -87,6 +93,8 @@ All logic lives in small, single-purpose packages:
   "Exactly one" means the named file only: never same-day variants, never whatever else is staged (`vcs.Repo.CommitFile` uses `git commit --only -- <file>`).
   Any failure after the append must restore the file's original bytes and leave the index as it was, so a rerun appends the message once.
   Add a case to `commit_scope.txtar` or `commit_retry.txtar` when touching this.
+  The message, when it comes from the editor, is read before the append.
+- `init` and `config edit` never overwrite an existing config, and `init` never re-initializes a repository.
 - After adding or changing a command, flag or help text, run `make docs` and `go test ./internal/cli -update`.
   Tests fail if `docs/cli` or the help golden files in `internal/cli/testdata` are out of date.
 - Module path is `github.com/manningc33/journal`.

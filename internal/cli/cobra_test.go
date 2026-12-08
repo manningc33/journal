@@ -31,6 +31,10 @@ func TestHelpGolden(t *testing.T) {
 		"root":   {},
 		"today":  {"today", "--help"},
 		"commit": {"commit", "--help"},
+		"open":   {"open", "--help"},
+		"init":   {"init", "--help"},
+		"doctor": {"doctor", "--help"},
+		"config": {"config", "--help"},
 	}
 	for name, args := range cases {
 		t.Run(name, func(t *testing.T) {
