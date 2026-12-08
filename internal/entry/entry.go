@@ -1,5 +1,4 @@
-// Package entry maps between calendar dates and the on-disk layout of journal
-// files. It is pure (no I/O) so the date<->path logic is trivially testable.
+// Package entry maps between dates and the on-disk layout of journal files.
 package entry
 
 import (
@@ -13,14 +12,12 @@ import (
 	"github.com/manningc33/journal/internal/datefmt"
 )
 
-// Entry is the resolved location of a journal entry for a given date.
 type Entry struct {
 	Date time.Time
 	Dir  string // absolute directory containing the entry
 	Path string // absolute path to the entry file
 }
 
-// For computes the entry location for date under root.
 func For(root string, date time.Time, f config.FormatConfig) Entry {
 	rel := f.Render(f.Dir, date)
 	name := f.Render(f.File, date)
@@ -28,16 +25,13 @@ func For(root string, date time.Time, f config.FormatConfig) Entry {
 	return Entry{Date: date, Dir: dir, Path: filepath.Join(dir, name)}
 }
 
-// NewContents returns the initial body for a freshly created entry: the
-// formatted header followed by two blank lines (cursor opens on line 3).
+// Header plus two blank lines: the cursor opens on line 3.
 func (e Entry) NewContents(f config.FormatConfig) string {
 	return f.Render(f.Header, e.Date) + "\n\n\n"
 }
 
-// DateFromPath derives the entry's date from its path and validates that the
-// path actually conforms to the configured layout. Validation is done by
-// re-deriving the canonical path from the parsed date and comparing, which
-// catches malformed paths regardless of the format in use.
+// DateFromPath validates the path by re-deriving it from the parsed date and
+// comparing, since parsing alone accepts a wrong weekday or an impossible date.
 func DateFromPath(root, path string, f config.FormatConfig) (time.Time, error) {
 	abs, err := filepath.Abs(path)
 	if err != nil {
@@ -58,16 +52,14 @@ func DateFromPath(root, path string, f config.FormatConfig) (time.Time, error) {
 
 	pattern := f.Dir + "/" + f.File
 
-	// Canonical entry: the path parses and round-trips exactly.
 	if date, err := datefmt.Parse(pattern, rel); err == nil {
 		if filepath.Clean(For(absRoot, date, f).Path) == filepath.Clean(abs) {
 			return date, nil
 		}
 	}
 
-	// Variant entry (created by `today -n`): the filename carries a numeric
-	// suffix before the extension. Strip it, parse the canonical form, then
-	// confirm the original name really is a variant of the canonical entry.
+	// Variant entry (`today -n`): strip the numeric suffix, parse the canonical
+	// form, then confirm the name really is a variant of it.
 	relDir, name := splitLast(rel)
 	if canon := stripTrailingDigits(name); canon != name {
 		if date, err := datefmt.Parse(pattern, relDir+canon); err == nil {
@@ -82,9 +74,8 @@ func DateFromPath(root, path string, f config.FormatConfig) (time.Time, error) {
 	return time.Time{}, fmt.Errorf("%s is not a valid journal entry", abs)
 }
 
-// VariantName returns the filename of the n-th same-day entry. n<=1 yields the
-// canonical name; n>=2 inserts the number before the extension, so
-// "28-sun.md" becomes "28-sun2.md". This is the naming `today -n` produces.
+// VariantName inserts n before the extension for n >= 2: "28-sun.md" becomes
+// "28-sun2.md".
 func VariantName(canonical string, n int) string {
 	if n <= 1 {
 		return canonical
@@ -93,8 +84,7 @@ func VariantName(canonical string, n int) string {
 	return canonical[:len(canonical)-len(ext)] + strconv.Itoa(n) + ext
 }
 
-// VariantNum reports whether name is the canonical entry or one of its numeric
-// variants, returning the variant number (1 for canonical).
+// The canonical name is variant 1.
 func VariantNum(name, canonical string) (int, bool) {
 	if name == canonical {
 		return 1, true
@@ -114,7 +104,6 @@ func VariantNum(name, canonical string) (int, bool) {
 	return 0, false
 }
 
-// stripTrailingDigits removes a run of digits immediately before the extension.
 func stripTrailingDigits(name string) string {
 	ext := filepath.Ext(name)
 	stem := name[:len(name)-len(ext)]

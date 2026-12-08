@@ -24,6 +24,10 @@ linters:
         - fmt.Fprint
         - fmt.Fprintf
         - fmt.Fprintln
+  exclusions:
+    # Everything is internal: doc comments are written where they say something.
+    presets:
+      - comments
 
 formatters:
   enable:

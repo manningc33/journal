@@ -1,5 +1,4 @@
-// Command journal is a terminal journaling tool: it opens dated markdown entries
-// in your editor and records them as git commits.
+// Command journal is a terminal journaling tool.
 package main
 
 import (

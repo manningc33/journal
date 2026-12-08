@@ -1,6 +1,5 @@
-// Package linter runs the configured markdown formatter over an entry. The step
-// is best-effort: if disabled or the binary cannot be found it is skipped with a
-// warning rather than failing the commit, matching the original script.
+// Package linter runs the markdown formatter over an entry. A disabled or
+// missing linter is skipped with a warning, as in the original script.
 package linter
 
 import (
@@ -13,8 +12,6 @@ import (
 	"github.com/manningc33/journal/internal/run"
 )
 
-// Lint formats file in place. Warnings are written to w; a hard failure of the
-// linter itself (when present) is returned as an error.
 func Lint(ctx context.Context, w io.Writer, r run.Runner, cfg config.LinterConfig, file string) error {
 	if !cfg.Enabled {
 		return nil

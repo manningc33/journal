@@ -1,6 +1,5 @@
-// Package config loads journal settings from a TOML file, falling back to
-// defaults that reproduce the behavior of the original shell scripts. Every
-// user-tunable knob (paths, editor, linter and the date formats) lives here.
+// Package config loads journal settings from TOML over defaults that reproduce
+// the original shell scripts.
 package config
 
 import (
@@ -17,9 +16,7 @@ import (
 	"github.com/manningc33/journal/internal/datefmt"
 )
 
-// Config is the fully resolved journal configuration.
 type Config struct {
-	// JournalDir is the root under which dated entries are stored.
 	JournalDir string       `toml:"journal_dir"`
 	Editor     EditorConfig `toml:"editor"`
 	Linter     LinterConfig `toml:"linter"`
@@ -27,22 +24,19 @@ type Config struct {
 	Commit     CommitConfig `toml:"commit"`
 }
 
-// EditorConfig controls how an entry is opened.
 type EditorConfig struct {
 	Cmd string `toml:"cmd"`
 	// Args may contain the {line} and {file} placeholders. If {file} is
 	// absent the file path is appended as the final argument.
 	Args []string `toml:"args"`
-	// Line is the cursor line the editor opens on.
-	Line int `toml:"line"`
+	Line int      `toml:"line"`
 }
 
-// LinterConfig controls the optional markdown lint/format step on commit.
 type LinterConfig struct {
 	Enabled bool     `toml:"enabled"`
 	Cmd     string   `toml:"cmd"`
 	Args    []string `toml:"args"`
-	// FallbackPath is used when Cmd is not found on PATH.
+	// Used when Cmd is not on PATH.
 	FallbackPath string `toml:"fallback_path"`
 }
 
@@ -63,10 +57,8 @@ type TransformConfig struct {
 	SqueezeSpaces bool `toml:"squeeze_spaces"`
 }
 
-// CommitConfig controls the text appended to an entry when committed.
 type CommitConfig struct {
-	// AppendFormat is appended verbatim; {message} is replaced with the
-	// commit message.
+	// {message} is replaced with the commit message.
 	AppendFormat string `toml:"append_format"`
 }
 
@@ -96,7 +88,6 @@ func Defaults() Config {
 	}
 }
 
-// DefaultPath returns the XDG-aware config location.
 func DefaultPath() string {
 	dir := os.Getenv("XDG_CONFIG_HOME")
 	if dir == "" {
@@ -146,7 +137,6 @@ func (t TransformConfig) apply(s string) string {
 	return s
 }
 
-// expandPath resolves a leading ~ and any $ENV references.
 func expandPath(p string) string {
 	if p == "" {
 		return p

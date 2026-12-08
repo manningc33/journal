@@ -1,6 +1,4 @@
-// Package cli wires the internal packages together into the `journal`
-// subcommands. It owns argument parsing and orchestration only; all real logic
-// lives in the focused packages it calls.
+// Package cli implements the journal subcommands.
 package cli
 
 import (
@@ -28,7 +26,6 @@ import (
 // Version is the build version, overridable via -ldflags at build time.
 var Version = "dev"
 
-// App holds the dependencies for a single invocation.
 type App struct {
 	Out        io.Writer
 	Err        io.Writer
