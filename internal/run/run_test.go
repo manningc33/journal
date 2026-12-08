@@ -7,6 +7,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 )
 
 // helperEnv makes the test binary act as a tiny external program, so the OS
@@ -24,6 +25,9 @@ func TestMain(m *testing.M) {
 	case "fail":
 		fmt.Println("partial output")
 		os.Exit(3)
+	case "sleep":
+		time.Sleep(300 * time.Millisecond)
+		os.Exit(0)
 	}
 	os.Exit(2)
 }
@@ -68,6 +72,9 @@ func TestOSCancelledContext(t *testing.T) {
 	cancel()
 	if _, err := (OS{}).Capture(ctx, os.Args[0]); err == nil {
 		t.Error("expected an error for a cancelled context")
+	}
+	if err := (OS{}).Interactive(ctx, os.Args[0]); !errors.Is(err, context.Canceled) {
+		t.Errorf("Interactive on a cancelled context: err = %v", err)
 	}
 }
 
