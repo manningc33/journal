@@ -12,39 +12,17 @@ func CurrentVersion() string {
 	return resolveVersion(Version, debug.ReadBuildInfo)
 }
 
-// resolveVersion prefers the ldflags value, then the module version that
-// `go install pkg@version` records, then the VCS revision of a local build.
+// resolveVersion prefers the ldflags value, then the version Go stamps into
+// the binary: the tag for `go install pkg@version`, or a pseudo-version
+// (with +dirty when there are local changes) for a build from a checkout.
 func resolveVersion(ldflags string, read func() (*debug.BuildInfo, bool)) string {
 	if ldflags != "" {
 		return ldflags
 	}
-	info, ok := read()
-	if !ok || info == nil {
-		return "dev"
+	if info, ok := read(); ok && info != nil && info.Main.Version != "" && info.Main.Version != "(devel)" {
+		return info.Main.Version
 	}
-	if v := info.Main.Version; v != "" && v != "(devel)" {
-		return v
-	}
-	var rev string
-	var dirty bool
-	for _, s := range info.Settings {
-		switch s.Key {
-		case "vcs.revision":
-			rev = s.Value
-		case "vcs.modified":
-			dirty = s.Value == "true"
-		}
-	}
-	if rev == "" {
-		return "dev"
-	}
-	if len(rev) > 12 {
-		rev = rev[:12]
-	}
-	if dirty {
-		rev += "-dirty"
-	}
-	return rev
+	return "dev"
 }
 
 func newVersionCmd(a App) *cobra.Command {

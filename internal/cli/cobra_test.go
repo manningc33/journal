@@ -172,14 +172,10 @@ func TestCompletionScripts(t *testing.T) {
 }
 
 func TestResolveVersion(t *testing.T) {
-	info := func(version string, settings ...string) func() (*debug.BuildInfo, bool) {
+	info := func(version string) func() (*debug.BuildInfo, bool) {
 		bi := &debug.BuildInfo{Main: debug.Module{Version: version}}
-		for i := 0; i < len(settings); i += 2 {
-			bi.Settings = append(bi.Settings, debug.BuildSetting{Key: settings[i], Value: settings[i+1]})
-		}
 		return func() (*debug.BuildInfo, bool) { return bi, true }
 	}
-	const rev = "0123456789abcdef0123456789abcdef01234567"
 	cases := []struct {
 		name    string
 		ldflags string
@@ -188,11 +184,9 @@ func TestResolveVersion(t *testing.T) {
 	}{
 		{"ldflags win", "v1.2.3", info("v9.9.9"), "v1.2.3"},
 		{"go install pkg@v0.1.0", "", info("v0.1.0"), "v0.1.0"},
-		{"module version beats vcs", "", info("v0.1.0", "vcs.revision", rev), "v0.1.0"},
-		{"local build uses the short revision", "", info("(devel)", "vcs.revision", rev, "vcs.modified", "false"), "0123456789ab"},
-		{"local build with changes is dirty", "", info("", "vcs.revision", rev, "vcs.modified", "true"), "0123456789ab-dirty"},
-		{"short revisions are kept whole", "", info("(devel)", "vcs.revision", "abc123"), "abc123"},
-		{"no version and no vcs", "", info("(devel)"), "dev"},
+		{"local build", "", info("v0.0.0-20261208184101-2ac0dd3149ee+dirty"), "v0.0.0-20261208184101-2ac0dd3149ee+dirty"},
+		{"no vcs", "", info("(devel)"), "dev"},
+		{"empty version", "", info(""), "dev"},
 		{"no build info", "", func() (*debug.BuildInfo, bool) { return nil, false }, "dev"},
 	}
 	for _, tc := range cases {
