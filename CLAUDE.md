@@ -57,6 +57,10 @@ All logic lives in small, single-purpose packages:
   `editor.Command` picks the editor: `[editor] cmd`, then `$VISUAL`, then `$EDITOR`, then `nvim`.
   With `[editor] args` unset, only editors in its `plusLine` list get `+{line}`.
   Files that are not entries (the commit message, the config) open through `editor.OpenPlain`, which adds no cursor line.
+- `internal/update` - release lookup and binary replacement on top of `go-selfupdate`, plus the update notice's state file.
+  Checksum verification is not optional: `Client.updater` always sets the validator.
+  `cli` decides what kind of build is running (`buildKindOf`): only release builds set `cli.Version` through ldflags, and only those are replaced.
+  Tests inject a fake `selfupdate.Source` through `App.Update`; nothing in the test suite talks to GitHub.
 - `internal/run` - `Runner` interface wrapping `os/exec`. `run.Fake` (non-test
   file, so it's shared) records calls; this is how the side-effecting packages
   and `cli` are tested without spawning processes.

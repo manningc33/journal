@@ -23,5 +23,6 @@ Opens dated markdown entries in your editor and records them as git commits.
 * [journal init](journal_init.md)	 - Set up the journal directory, its git repository and a starter config
 * [journal open](journal_open.md)	 - Open the entry for any date
 * [journal today](journal_today.md)	 - Open today's entry (or the one from N days ago)
+* [journal update](journal_update.md)	 - Update journal to the latest release
 * [journal version](journal_version.md)	 - Print the version
 

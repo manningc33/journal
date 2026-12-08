@@ -1,0 +1,52 @@
+version: 2
+
+project_name: journal
+
+before:
+  hooks:
+    - make release-assets
+
+builds:
+  - main: ./cmd/journal
+    binary: journal
+    env:
+      - CGO_ENABLED=0
+    goos: [linux, darwin, windows]
+    goarch: [amd64, arm64]
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w -X github.com/manningc33/journal/internal/cli.Version=v{{ .Version }}
+    mod_timestamp: "{{ .CommitTimestamp }}"
+
+archives:
+  - formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    # No version in the name, so releases/latest/download/<name> is a stable URL.
+    name_template: "{{ .ProjectName }}_{{ .Os }}_{{ .Arch }}"
+    files:
+      - LICENSE
+      - README.md
+      - src: bin/man/*.1
+        dst: man
+      - src: bin/completions/*
+        dst: completions
+
+checksum:
+  name_template: checksums.txt
+
+sboms:
+  - artifacts: archive
+
+changelog:
+  sort: asc
+  filters:
+    exclude:
+      - "^Merge pull request"
+
+release:
+  # A tag like v1.0.0-rc1 is published as a prerelease, which `journal update`
+  # and releases/latest skip.
+  prerelease: auto

@@ -23,6 +23,7 @@ type Config struct {
 	Linter     LinterConfig `toml:"linter"`
 	Format     FormatConfig `toml:"format"`
 	Commit     CommitConfig `toml:"commit"`
+	Update     UpdateConfig `toml:"update"`
 }
 
 type EditorConfig struct {
@@ -47,6 +48,11 @@ type LinterConfig struct {
 type FormatConfig = entry.Format
 
 type TransformConfig = entry.Transform
+
+type UpdateConfig struct {
+	// Notify prints a line, at most once a day, when a newer release exists.
+	Notify bool `toml:"notify"`
+}
 
 type CommitConfig struct {
 	// {message} is replaced with the commit message.
@@ -74,6 +80,7 @@ func Defaults() Config {
 		},
 		Format: entry.DefaultFormat(),
 		Commit: CommitConfig{AppendFormat: "\n\n> {message}\n", VariantTag: VariantTagOff},
+		Update: UpdateConfig{Notify: true},
 	}
 }
 

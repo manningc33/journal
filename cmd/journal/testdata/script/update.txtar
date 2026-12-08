@@ -1,0 +1,22 @@
+# A build from a checkout is never replaced, and nothing is fetched to say so.
+! exec journal update
+stderr '^error: this is a development build \(.*\), which update does not replace'
+! exec journal update --check
+stderr 'development build'
+
+# The update notice is on by default and can be turned off.
+exec journal config show
+stdout '^\[update\]\nnotify = true$'
+env JOURNAL_CONFIG=$WORK/quiet.toml
+exec journal config show
+stdout '^notify = false$'
+
+# Output that is not a terminal never gets the notice.
+exec journal today
+! stderr .
+
+-- quiet.toml --
+journal_dir = "$WORK/journal"
+
+[update]
+notify = false

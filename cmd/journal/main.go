@@ -30,6 +30,11 @@ func realMain(args []string, stdout, stderr io.Writer, getenv func(string) strin
 		Now:        now,
 		Getenv:     getenv,
 	}
+	if f, ok := stderr.(*os.File); ok {
+		if info, err := f.Stat(); err == nil {
+			app.Interactive = info.Mode()&os.ModeCharDevice != 0
+		}
+	}
 	if err := app.Run(ctx, args); err != nil {
 		fmt.Fprintln(stderr, "error:", err)
 		return 1
