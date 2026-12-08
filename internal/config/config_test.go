@@ -24,7 +24,7 @@ func TestLoadOverlaysFile(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "config.toml")
 	content := `
-journal_dir = "` + dir + `"
+journal_dir = '` + dir + `'
 
 [editor]
 cmd = "vim"
@@ -51,14 +51,79 @@ enabled = false
 	}
 }
 
+// setHome points os.UserHomeDir at dir on every OS.
+func setHome(t *testing.T, dir string) {
+	t.Helper()
+	t.Setenv("HOME", dir)
+	t.Setenv("USERPROFILE", dir)
+}
+
 func TestExpandPath(t *testing.T) {
-	home, _ := os.UserHomeDir()
-	if got := expandPath("~/journal"); got != filepath.Join(home, "journal") {
-		t.Errorf("expandPath(~/journal) = %q", got)
-	}
+	home := t.TempDir()
+	setHome(t, home)
 	t.Setenv("FOO", "bar")
-	if got := expandPath("$FOO/x"); got != "bar/x" {
-		t.Errorf("expandPath($FOO/x) = %q", got)
+	cases := map[string]string{
+		"":          "",
+		"~":         home,
+		"~/journal": filepath.Join(home, "journal"),
+		"$FOO/x":    "bar/x",
+		"~/$FOO":    filepath.Join(home, "bar"),
+		"/abs/~/x":  "/abs/~/x",
+		"~user/x":   "~user/x",
+	}
+	if filepath.Separator == '\\' {
+		cases[`~\journal`] = filepath.Join(home, "journal")
+	}
+	for in, want := range cases {
+		if got := expandPath(in); got != want {
+			t.Errorf("expandPath(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestDefaultPath(t *testing.T) {
+	home := t.TempDir()
+	setHome(t, home)
+	t.Setenv("XDG_CONFIG_HOME", "")
+	if got, want := DefaultPath(), filepath.Join(home, ".config", "journal", "config.toml"); got != want {
+		t.Errorf("DefaultPath() = %q, want %q", got, want)
+	}
+	xdg := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", xdg)
+	if got, want := DefaultPath(), filepath.Join(xdg, "journal", "config.toml"); got != want {
+		t.Errorf("DefaultPath() with XDG = %q, want %q", got, want)
+	}
+}
+
+func TestLoadDefaultPathAndHomeExpansion(t *testing.T) {
+	home := t.TempDir()
+	setHome(t, home)
+	t.Setenv("XDG_CONFIG_HOME", "")
+	cfg, err := Load("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := filepath.Join(home, "journal"); cfg.JournalDir != want {
+		t.Errorf("journal_dir = %q, want %q", cfg.JournalDir, want)
+	}
+	if want := filepath.Join(home, ".local", "share", "nvim", "mason", "bin", "markdownlint-cli2"); cfg.Linter.FallbackPath != want {
+		t.Errorf("fallback_path = %q, want %q", cfg.Linter.FallbackPath, want)
+	}
+}
+
+func TestLoadRejectsBadFile(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.toml")
+	if err := os.WriteFile(path, []byte("journal_dir = [not toml"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Load(path); err == nil {
+		t.Error("expected an error for invalid TOML")
+	}
+	if err := os.WriteFile(path, []byte(`journal_dir = ""`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Load(path); err == nil {
+		t.Error("expected an error for an empty journal_dir")
 	}
 }
 

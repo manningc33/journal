@@ -1,0 +1,33 @@
+# today -n adds another entry for the same day: 28-sun2.md, 28-sun3.md, ...
+exec journal today
+exec journal today -n
+exec journal today --new
+cmp journal/2026/06-jun/28-sun.md want-entry.md
+cmp journal/2026/06-jun/28-sun2.md want-entry.md
+cmp journal/2026/06-jun/28-sun3.md want-entry.md
+cmpenv editor.log want-editor.log
+
+# -n on a day with no entry yet creates the canonical one.
+exec journal today -n -1
+exists journal/2026/06-jun/27-sat.md
+! exists journal/2026/06-jun/27-sat2.md
+
+-- config.toml --
+journal_dir = "$WORK/journal"
+
+[editor]
+cmd = "fake-editor"
+
+[linter]
+enabled = false
+-- want-entry.md --
+# june 28, 2026 (sunday 16:43)
+
+
+-- want-editor.log --
++3
+$WORK${/}journal${/}2026${/}06-jun${/}28-sun.md
++3
+$WORK${/}journal${/}2026${/}06-jun${/}28-sun2.md
++3
+$WORK${/}journal${/}2026${/}06-jun${/}28-sun3.md

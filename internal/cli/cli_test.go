@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"io"
 	"os"
 	"path/filepath"
@@ -12,17 +13,24 @@ import (
 	"github.com/manningc33/journal/internal/run"
 )
 
+// testNow is the parity example from the original scripts: it must map to
+// 2026/06-jun/28-sun.md with the header "# june 28, 2026 (sunday 16:43)".
+// The fixed zone keeps the tests independent of the machine's timezone.
+var testNow = time.Date(2026, 6, 28, 16, 43, 0, 0, time.FixedZone("test", -7*60*60))
+
 // newApp writes a config pointing journal_dir at a temp dir and returns a wired
-// App plus the journal root and a fake runner for assertions.
+// App (with the clock fixed at testNow) plus the journal root and a fake runner.
 func newApp(t *testing.T) (App, string, *run.Fake) {
 	t.Helper()
 	journalDir := t.TempDir()
 	cfgPath := filepath.Join(t.TempDir(), "config.toml")
-	if err := os.WriteFile(cfgPath, []byte(`journal_dir = "`+journalDir+`"`+"\n"), 0o644); err != nil {
+	// A TOML literal string, so Windows backslashes are not read as escapes.
+	if err := os.WriteFile(cfgPath, []byte("journal_dir = '"+journalDir+"'\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	fake := &run.Fake{}
-	return App{Out: io.Discard, Err: io.Discard, Runner: fake, ConfigPath: cfgPath}, journalDir, fake
+	app := App{Out: io.Discard, Err: io.Discard, Runner: fake, ConfigPath: cfgPath, Now: func() time.Time { return testNow }}
+	return app, journalDir, fake
 }
 
 func TestTodayCreatesAndOpens(t *testing.T) {
@@ -31,16 +39,38 @@ func TestTodayCreatesAndOpens(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	now := time.Now()
-	want := filepath.Join(dir, now.Format("2006"), strings.ToLower(now.Format("01-Jan")), strings.ToLower(now.Format("02-Mon"))+".md")
+	want := filepath.Join(dir, "2026", "06-jun", "28-sun.md")
 	body, err := os.ReadFile(want)
 	if err != nil {
 		t.Fatalf("entry not created: %v", err)
 	}
-	if !strings.HasPrefix(string(body), "# ") || !strings.HasSuffix(string(body), "\n\n\n") {
+	if string(body) != "# june 28, 2026 (sunday 16:43)\n\n\n" {
 		t.Errorf("unexpected entry body: %q", body)
 	}
 	if len(fake.Calls) != 1 || fake.Calls[0].Name != "nvim" {
+		t.Fatalf("editor not launched: %v", fake.Calls)
+	}
+	if got := fake.Calls[0].Args; len(got) != 2 || got[0] != "+3" || got[1] != want {
+		t.Errorf("editor args = %v, want [+3 %s]", got, want)
+	}
+}
+
+func TestTodayKeepsExistingEntry(t *testing.T) {
+	app, dir, fake := newApp(t)
+	file := filepath.Join(dir, "2026", "06-jun", "28-sun.md")
+	if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(file, []byte("already written\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := app.Run(context.Background(), []string{"today"}); err != nil {
+		t.Fatal(err)
+	}
+	if body, _ := os.ReadFile(file); string(body) != "already written\n" {
+		t.Errorf("existing entry was overwritten: %q", body)
+	}
+	if len(fake.Calls) != 1 {
 		t.Errorf("editor not launched: %v", fake.Calls)
 	}
 }
@@ -50,32 +80,51 @@ func TestTodayOffsetSelectsPastDay(t *testing.T) {
 	if err := app.Run(context.Background(), []string{"today", "-1"}); err != nil {
 		t.Fatal(err)
 	}
-	y := time.Now().AddDate(0, 0, -1)
-	want := filepath.Join(dir, y.Format("2006"), strings.ToLower(y.Format("01-Jan")), strings.ToLower(y.Format("02-Mon"))+".md")
-	if _, err := os.Stat(want); err != nil {
-		t.Errorf("yesterday's entry not created at %s: %v", want, err)
+	want := filepath.Join(dir, "2026", "06-jun", "27-sat.md")
+	body, err := os.ReadFile(want)
+	if err != nil {
+		t.Fatalf("yesterday's entry not created: %v", err)
+	}
+	if string(body) != "# june 27, 2026 (saturday 16:43)\n\n\n" {
+		t.Errorf("unexpected entry body: %q", body)
+	}
+}
+
+func TestTodayOffsetCrossesMonthAndYear(t *testing.T) {
+	app, dir, _ := newApp(t)
+	app.Now = func() time.Time { return time.Date(2027, 1, 1, 0, 5, 0, 0, time.UTC) }
+	if err := app.Run(context.Background(), []string{"today", "-1"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "2026", "12-dec", "31-thu.md")); err != nil {
+		t.Errorf("entry for the previous year not created: %v", err)
 	}
 }
 
 func TestTodayNewCreatesVariants(t *testing.T) {
-	app, dir, _ := newApp(t)
-	if err := app.Run(context.Background(), []string{"today"}); err != nil {
-		t.Fatal(err)
-	}
-	if err := app.Run(context.Background(), []string{"today", "-n"}); err != nil {
-		t.Fatal(err)
-	}
-	if err := app.Run(context.Background(), []string{"today", "-n"}); err != nil {
-		t.Fatal(err)
+	app, dir, fake := newApp(t)
+	for _, args := range [][]string{{"today"}, {"today", "-n"}, {"today", "-n"}} {
+		if err := app.Run(context.Background(), args); err != nil {
+			t.Fatal(err)
+		}
 	}
 
-	now := time.Now()
-	entryDir := filepath.Join(dir, now.Format("2006"), strings.ToLower(now.Format("01-Jan")))
-	base := strings.ToLower(now.Format("02-Mon"))
-	for _, name := range []string{base + ".md", base + "2.md", base + "3.md"} {
+	entryDir := filepath.Join(dir, "2026", "06-jun")
+	for i, name := range []string{"28-sun.md", "28-sun2.md", "28-sun3.md"} {
 		if _, err := os.Stat(filepath.Join(entryDir, name)); err != nil {
 			t.Errorf("expected %s to exist: %v", name, err)
 		}
+		if got := fake.Calls[i].Args[1]; got != filepath.Join(entryDir, name) {
+			t.Errorf("run %d opened %s, want %s", i, got, name)
+		}
+	}
+}
+
+func TestTodayEditorFailure(t *testing.T) {
+	app, _, fake := newApp(t)
+	fake.InteractiveErr = errors.New("editor crashed")
+	if err := app.Run(context.Background(), []string{"today"}); err == nil {
+		t.Error("expected the editor's error to be returned")
 	}
 }
 
@@ -132,8 +181,6 @@ func TestTodayRejectsBadArg(t *testing.T) {
 func TestCommitAppendsLintsAndCommits(t *testing.T) {
 	app, dir, fake := newApp(t)
 
-	// Seed an entry the layout accepts: derive its path from a fixed date.
-	d := time.Date(2026, 6, 28, 16, 43, 0, 0, time.UTC)
 	entryDir := filepath.Join(dir, "2026", "06-jun")
 	if err := os.MkdirAll(entryDir, 0o755); err != nil {
 		t.Fatal(err)
@@ -142,7 +189,6 @@ func TestCommitAppendsLintsAndCommits(t *testing.T) {
 	if err := os.WriteFile(file, []byte("# header\n\n\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	_ = d
 
 	if err := app.Run(context.Background(), []string{"commit", file, "did", "stuff"}); err != nil {
 		t.Fatal(err)
@@ -194,5 +240,66 @@ func TestUnknownCommand(t *testing.T) {
 	app, _, _ := newApp(t)
 	if err := app.Run(context.Background(), []string{"frobnicate"}); err == nil {
 		t.Error("expected error for unknown command")
+	}
+}
+
+func TestCommitReportsGitFailure(t *testing.T) {
+	app, dir, fake := newApp(t)
+	file := filepath.Join(dir, "2026", "06-jun", "28-sun.md")
+	if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(file, []byte("# h\n\n\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// git add succeeds, git commit fails.
+	fake.Handler = func(c run.Call) ([]byte, error) {
+		if c.Name == "git" && c.Args[2] == "commit" {
+			return []byte("nothing to commit"), errors.New("exit status 1")
+		}
+		return nil, nil
+	}
+	err := app.Run(context.Background(), []string{"commit", file, "msg"})
+	if err == nil || !strings.Contains(err.Error(), "git commit") || !strings.Contains(err.Error(), "nothing to commit") {
+		t.Errorf("error = %v, want the git commit failure with its output", err)
+	}
+	if len(fake.Find("git", "add")) != 1 {
+		t.Errorf("git add should have run once: %+v", fake.Calls)
+	}
+}
+
+func TestCommitRejectsEmptyMessage(t *testing.T) {
+	app, dir, fake := newApp(t)
+	file := filepath.Join(dir, "2026", "06-jun", "28-sun.md")
+	if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(file, []byte("# h\n\n\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := app.Run(context.Background(), []string{"commit", file, "  "}); err == nil {
+		t.Error("expected an error for a blank message")
+	}
+	if body, _ := os.ReadFile(file); string(body) != "# h\n\n\n" || len(fake.Calls) != 0 {
+		t.Errorf("entry touched despite the error: %q, calls %v", body, fake.Calls)
+	}
+}
+
+func TestCommitRejectsMissingFile(t *testing.T) {
+	app, dir, _ := newApp(t)
+	if err := app.Run(context.Background(), []string{"commit", filepath.Join(dir, "2026", "06-jun", "28-sun.md"), "msg"}); err == nil {
+		t.Error("expected an error for a missing file")
+	}
+}
+
+func TestBadConfigIsReported(t *testing.T) {
+	app, _, _ := newApp(t)
+	if err := os.WriteFile(app.ConfigPath, []byte("journal_dir = [not toml"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{{"today"}, {"commit", "x.md", "msg"}} {
+		if err := app.Run(context.Background(), args); err == nil || !strings.Contains(err.Error(), "config") {
+			t.Errorf("journal %v: error = %v, want a config error", args, err)
+		}
 	}
 }

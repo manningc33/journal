@@ -1,0 +1,47 @@
+# commit appends the message as a blockquote and records a git commit named
+# "<date> <message>", against a real git repository.
+exec git init -q -b main journal
+exec journal today
+exec journal commit journal/2026/06-jun/28-sun.md wrote about the trip
+stdout 'committed .*2026-06-28 wrote about the trip'
+cmp journal/2026/06-jun/28-sun.md want-entry.md
+
+exec git -C journal log --format=%s
+cmp stdout want-log.txt
+exec git -C journal show --name-only --format= HEAD
+stdout '^2026/06-jun/28-sun.md$'
+exec git -C journal status --porcelain
+! stdout .
+
+# The commit date comes from the entry's path, not from the clock.
+exec journal today -1
+exec journal commit journal/2026/06-jun/27-sat.md 'catching up'
+exec git -C journal log -1 --format=%s
+stdout '^2026-06-27 catching up$'
+
+# Words that look like flags stay in the message.
+exec journal commit journal/2026/06-jun/27-sat.md ran -5 --fast
+exec git -C journal log -1 --format=%s
+stdout '^2026-06-27 ran -5 --fast$'
+
+# PR 6 adds cases here: only the named file is committed (same-day variants
+# and other staged files are left alone), and a failed commit can be retried
+# without appending the message twice.
+
+-- config.toml --
+journal_dir = "$WORK/journal"
+
+[editor]
+cmd = "fake-editor"
+
+[linter]
+enabled = false
+-- want-entry.md --
+# june 28, 2026 (sunday 16:43)
+
+
+
+
+> wrote about the trip
+-- want-log.txt --
+2026-06-28 wrote about the trip

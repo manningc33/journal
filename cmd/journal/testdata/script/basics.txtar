@@ -1,0 +1,28 @@
+# Help, version and top-level errors.
+exec journal
+stdout '^Usage:$'
+stdout '^  today '
+stdout '^  commit '
+! stderr .
+
+exec journal help today
+stdout 'journal today \[-N\] \[-n\]'
+
+exec journal version
+stdout '^dev$'
+exec journal --version
+stdout '^dev$'
+
+# Errors are one line on stderr and exit non-zero.
+! exec journal frobnicate
+! stdout .
+stderr '^error: unknown command "frobnicate" for "journal"$'
+
+-- config.toml --
+journal_dir = "$WORK/journal"
+
+[editor]
+cmd = "fake-editor"
+
+[linter]
+enabled = false

@@ -8,7 +8,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/manningc33/journal/internal/run"
 )
@@ -93,7 +92,7 @@ func TestTodayOffsetForms(t *testing.T) {
 			if err := app.Run(context.Background(), append([]string{"today"}, tc.args...)); err != nil {
 				t.Fatal(err)
 			}
-			d := time.Now().AddDate(0, 0, -tc.days)
+			d := testNow.AddDate(0, 0, -tc.days)
 			want := filepath.Join(dir, d.Format("2006"), strings.ToLower(d.Format("01-Jan")), strings.ToLower(d.Format("02-Mon"))+".md")
 			if _, err := os.Stat(want); err != nil {
 				t.Errorf("entry not created at %s: %v", want, err)

@@ -9,7 +9,6 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/spf13/cobra"
 
@@ -89,7 +88,7 @@ func (a App) today(ctx context.Context, days int, forceNew bool) error {
 		return err
 	}
 
-	date := time.Now().AddDate(0, 0, -days)
+	date := a.now().AddDate(0, 0, -days)
 	e := entry.For(cfg.JournalDir, date, cfg.Format)
 	if err := os.MkdirAll(e.Dir, 0o755); err != nil {
 		return err

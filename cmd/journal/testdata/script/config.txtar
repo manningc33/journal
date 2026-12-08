@@ -1,0 +1,18 @@
+# Without JOURNAL_CONFIG the config is read from $XDG_CONFIG_HOME/journal.
+env JOURNAL_CONFIG=
+env XDG_CONFIG_HOME=$WORK/xdg
+exec journal today
+exists from-xdg/2026/06-jun/28-sun.md
+
+# A config that does not parse stops every command and names the file.
+env JOURNAL_CONFIG=$WORK/broken.toml
+! exec journal today
+stderr '^error: config .*broken.toml'
+
+-- xdg/journal/config.toml --
+journal_dir = "$WORK/from-xdg"
+
+[editor]
+cmd = "fake-editor"
+-- broken.toml --
+journal_dir = [not toml

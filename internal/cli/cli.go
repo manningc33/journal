@@ -4,6 +4,7 @@ package cli
 import (
 	"context"
 	"io"
+	"time"
 
 	"github.com/spf13/cobra"
 
@@ -19,6 +20,15 @@ type App struct {
 	Err        io.Writer
 	Runner     run.Runner
 	ConfigPath string // empty uses config.DefaultPath
+	// Now is the clock. Nil means time.Now; tests set a fixed time.
+	Now func() time.Time
+}
+
+func (a App) now() time.Time {
+	if a.Now != nil {
+		return a.Now()
+	}
+	return time.Now()
 }
 
 func (a App) Run(ctx context.Context, args []string) error {

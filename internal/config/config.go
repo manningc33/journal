@@ -145,7 +145,7 @@ func expandPath(p string) string {
 	switch {
 	case p == "~":
 		return home()
-	case strings.HasPrefix(p, "~/"):
+	case strings.HasPrefix(p, "~/"), filepath.Separator == '\\' && strings.HasPrefix(p, `~\`):
 		return filepath.Join(home(), p[2:])
 	}
 	return p
