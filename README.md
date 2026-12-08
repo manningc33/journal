@@ -5,6 +5,20 @@ and records them as git commits.
 
 ## Install
 
+Download the archive for your system from the [latest release](https://github.com/manningc33/journal/releases/latest), unpack it and put `journal` on your `PATH`:
+
+```bash
+# Linux and macOS: pick linux or darwin, and amd64 or arm64
+curl -sSL https://github.com/manningc33/journal/releases/latest/download/journal_linux_amd64.tar.gz | tar xz journal
+install -m 755 journal ~/.local/bin/
+```
+
+Windows archives are `journal_windows_amd64.zip` and `journal_windows_arm64.zip`.
+Each archive also holds man pages (`man/`) and shell completions (`completions/`).
+`checksums.txt` on the release page lists the SHA-256 of every archive, and each release carries a build attestation you can check with `gh attestation verify <archive> --repo manningc33/journal`.
+
+With Go installed:
+
 ```bash
 go install github.com/manningc33/journal/cmd/journal@latest
 # or, from a checkout:
@@ -117,6 +131,22 @@ make fmt         # format the code
 make docs        # regenerate docs/cli and man pages after changing a command
 make help        # list all targets
 ```
+
+### Releasing
+
+A release is built by the `Release` workflow, which publishes the archives, checksums, SBOMs and a build attestation.
+There are two ways to start it:
+
+1. On GitHub, open Actions, pick `Release`, press "Run workflow" on `main` and choose `patch`, `minor` or `major`.
+   The workflow works out the next version from the latest `vX.Y.Z` tag, tags that commit and publishes the release.
+   With no tags yet, `minor` gives `v0.1.0`.
+2. Push a tag yourself: `git tag v1.0.0-rc1 && git push origin v1.0.0-rc1`.
+   This is the way to cut a prerelease.
+
+The workflow refuses to run from a branch other than `main`, or when there are no commits since the last release.
+If it fails after the tag was pushed, delete the tag (`git push --delete origin vX.Y.Z`), fix the problem and run it again.
+
+`make snapshot` builds the same archives into `dist/` without publishing anything.
 
 ## License
 

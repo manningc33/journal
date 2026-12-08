@@ -6,8 +6,9 @@ LDFLAGS := -ldflags "-X $(PKG)/internal/cli.Version=$(VERSION)"
 # Tool versions. CI reads the same .golangci-lint-version file.
 GOLANGCI_VERSION := $(shell cat .golangci-lint-version)
 GOVULNCHECK_VERSION := v1.10.0
+GORELEASER := go run github.com/goreleaser/goreleaser/v2@v2.20.5
 
-.PHONY: all check build install test test-race cover fmt fmt-check vet lint tidy tidy-check vuln docs tools clean help
+.PHONY: all check build install test test-race cover fmt fmt-check vet lint tidy tidy-check vuln docs release-assets release-check snapshot release tools clean help
 
 all: fmt check ## Format, then run every check
 
@@ -53,11 +54,26 @@ vuln: ## Scan for known vulnerabilities
 docs: ## Regenerate the CLI reference (docs/cli) and man pages (bin/man)
 	go run ./internal/tools/gendocs -md docs/cli -man bin/man
 
+release-assets: ## Generate the man pages and completions shipped in release archives
+	go run ./internal/tools/gendocs -man bin/man
+	mkdir -p bin/completions
+	for s in bash zsh fish; do go run ./cmd/journal completion $$s > bin/completions/journal.$$s || exit 1; done
+	go run ./cmd/journal completion powershell > bin/completions/journal.ps1
+
+release-check: ## Validate the GoReleaser config
+	$(GORELEASER) check
+
+snapshot: ## Build the release archives into ./dist without publishing
+	$(GORELEASER) release --snapshot --clean --skip=sbom
+
+release: ## Publish the tag at HEAD as a GitHub release (run by the release workflow)
+	$(GORELEASER) release --clean
+
 tools: ## Install the pinned golangci-lint
 	go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(GOLANGCI_VERSION)
 
 clean: ## Remove build artifacts
-	rm -rf bin coverage.out
+	rm -rf bin dist coverage.out
 
 help: ## List targets
 	@grep -hE '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
