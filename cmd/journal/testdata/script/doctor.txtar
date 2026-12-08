@@ -63,14 +63,14 @@ not a repository
 -- want-healthy.txt --
 ✓ config: $WORK${/}config.toml
 ✓ git: found on PATH
-✓ journal dir: $WORK/journal
-✓ git repository: $WORK/journal is inside a git work tree
+✓ journal dir: $WORK${/}journal
+✓ git repository: $WORK${/}journal is inside a git work tree
 ✓ editor: nvim (the fallback, since the config, $$VISUAL and $$EDITOR name none)
 ✓ linter: fake-linter (found on PATH)
 -- want-broken.txt --
 ✓ config: $WORK${/}broken.toml
 ✓ git: found on PATH
-✓ journal dir: $WORK/plain
-✗ git repository: $WORK/plain is not a git repository (run `git init` there first)
+✓ journal dir: $WORK${/}plain
+✗ git repository: $WORK${/}plain is not a git repository (run `git init` there first)
 ✗ editor: no-such-editor (from the config) not found on PATH
 ✓ linter: disabled

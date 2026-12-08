@@ -4,6 +4,7 @@ package cli
 import (
 	"context"
 	"io"
+	"path/filepath"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -80,7 +81,7 @@ Opens dated markdown entries in your editor and records them as git commits.`,
 // configPath is the config file in use, whether or not it exists.
 func (a App) configPath() string {
 	if a.ConfigPath != "" {
-		return a.ConfigPath
+		return filepath.Clean(a.ConfigPath)
 	}
 	return config.DefaultPath(a.getenv)
 }

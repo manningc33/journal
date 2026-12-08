@@ -288,7 +288,7 @@ func TestExampleWithDir(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", dir, err)
 		}
-		if cfg.JournalDir != dir {
+		if cfg.JournalDir != filepath.Clean(dir) {
 			t.Errorf("journal_dir = %q, want %q", cfg.JournalDir, dir)
 		}
 	}
@@ -299,7 +299,7 @@ func TestExampleWithDir(t *testing.T) {
 func TestTOMLRoundTrips(t *testing.T) {
 	noEnv := func(string) string { return "" }
 	custom := Defaults()
-	custom.JournalDir = `/srv/my "notes"`
+	custom.JournalDir = filepath.Clean(`/srv/my "notes"`)
 	custom.Editor = EditorConfig{Cmd: "code", Args: []string{"--wait", "--goto", "{file}:{line}"}, Line: 7}
 	custom.Linter = LinterConfig{Enabled: false, Cmd: "", Args: []string{}, FallbackPath: ""}
 	custom.Format.Header = "# %A\t%F"
@@ -307,13 +307,13 @@ func TestTOMLRoundTrips(t *testing.T) {
 	custom.Commit = CommitConfig{AppendFormat: "\n---\n{message}\n", VariantTag: VariantTagFraction}
 
 	noArgs := Defaults()
-	noArgs.JournalDir = "/srv/notes"
+	noArgs.JournalDir = filepath.Clean("/srv/notes")
 	noArgs.Linter.FallbackPath = ""
 	noArgs.Editor.Args = []string{}
 
 	plain := Defaults()
-	plain.JournalDir = "/srv/notes"
-	plain.Linter.FallbackPath = "/opt/lint"
+	plain.JournalDir = filepath.Clean("/srv/notes")
+	plain.Linter.FallbackPath = filepath.Clean("/opt/lint")
 
 	for name, want := range map[string]Config{"defaults": plain, "custom": custom, "empty args": noArgs} {
 		t.Run(name, func(t *testing.T) {
@@ -329,5 +329,24 @@ func TestTOMLRoundTrips(t *testing.T) {
 				t.Errorf("loaded %+v, want %+v\n%s", got, want, want.TOML())
 			}
 		})
+	}
+}
+
+// Paths come out with the platform's separators however they were written.
+func TestLoadCleansPaths(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.toml")
+	body := "journal_dir = \"/srv//notes/./journal/\"\n[linter]\nfallback_path = \"/opt/bin/../lint\"\n"
+	if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := Load(path, os.Getenv)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := filepath.FromSlash("/srv/notes/journal"); cfg.JournalDir != want {
+		t.Errorf("journal_dir = %q, want %q", cfg.JournalDir, want)
+	}
+	if want := filepath.FromSlash("/opt/lint"); cfg.Linter.FallbackPath != want {
+		t.Errorf("fallback_path = %q, want %q", cfg.Linter.FallbackPath, want)
 	}
 }

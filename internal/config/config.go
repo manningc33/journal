@@ -123,8 +123,8 @@ func Load(path string, getenv func(string) string) (Config, error) {
 	}
 
 	// Expand first, so a journal_dir that is only an unset $VAR is caught.
-	cfg.JournalDir = expandPath(cfg.JournalDir, getenv)
-	cfg.Linter.FallbackPath = expandPath(cfg.Linter.FallbackPath, getenv)
+	cfg.JournalDir = cleanPath(expandPath(cfg.JournalDir, getenv))
+	cfg.Linter.FallbackPath = cleanPath(expandPath(cfg.Linter.FallbackPath, getenv))
 	if err := cfg.validate(); err != nil {
 		return fail(err)
 	}
@@ -167,6 +167,15 @@ func (c Config) validate() error {
 			VariantTagOff, VariantTagIndex, VariantTagFraction, c.Commit.VariantTag)
 	}
 	return c.Format.Validate()
+}
+
+// cleanPath gives a path the platform's separators ("C:/a/b" and "C:\\a\\b"
+// are the same on Windows), so paths print and compare consistently.
+func cleanPath(p string) string {
+	if strings.TrimSpace(p) == "" {
+		return p
+	}
+	return filepath.Clean(p)
 }
 
 // expandPath resolves a leading ~ and any $ENV references.
