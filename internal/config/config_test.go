@@ -138,6 +138,7 @@ func TestLoadValidates(t *testing.T) {
 		{"unknown table reported once", "[formt]\ndir = \"%Y\"\nfile = \"x\"", "unknown key: formt"},
 		{"several unknown keys, sorted", "zeta = 1\nalpha = 2\n[linter]\nargz = []", "unknown keys: alpha, linter.argz, zeta"},
 		{"blank journal_dir", `journal_dir = "  "`, "journal_dir: must be set"},
+		{"journal_dir from an unset variable", `journal_dir = "$JOURNAL_TEST_UNSET_VAR"`, "journal_dir: must be set"},
 		{"editor line zero", "[editor]\nline = 0", "editor.line: must be 1 or greater, got 0"},
 		{"editor line negative", "[editor]\nline = -4", "editor.line: must be 1 or greater, got -4"},
 		{"linter on with no cmd", "[linter]\ncmd = \"\"", "linter.cmd: must be set when linter.enabled is true"},

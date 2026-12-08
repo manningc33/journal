@@ -104,11 +104,12 @@ func Load(path string) (Config, error) {
 		return fail(err)
 	}
 
+	// Expand first, so a journal_dir that is only an unset $VAR is caught.
+	cfg.JournalDir = expandPath(cfg.JournalDir)
+	cfg.Linter.FallbackPath = expandPath(cfg.Linter.FallbackPath)
 	if err := cfg.validate(); err != nil {
 		return fail(err)
 	}
-	cfg.JournalDir = expandPath(cfg.JournalDir)
-	cfg.Linter.FallbackPath = expandPath(cfg.Linter.FallbackPath)
 	return cfg, nil
 }
 
