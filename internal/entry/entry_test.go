@@ -191,7 +191,6 @@ func TestValidate(t *testing.T) {
 	}
 }
 
-// A format that validates must work for every date, variants included.
 func TestValidatedFormatsRoundTripWithVariants(t *testing.T) {
 	root := t.TempDir()
 	f := DefaultFormat()

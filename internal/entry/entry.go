@@ -18,7 +18,6 @@ type Entry struct {
 	Path string // absolute path to the entry file
 }
 
-// For computes the entry location for date under root.
 func For(root string, date time.Time, f Format) Entry {
 	rel := f.Render(f.Dir, date)
 	name := f.Render(f.File, date)
@@ -26,16 +25,13 @@ func For(root string, date time.Time, f Format) Entry {
 	return Entry{Date: date, Dir: dir, Path: filepath.Join(dir, name)}
 }
 
-// NewContents returns the initial body for a freshly created entry: the
-// formatted header followed by two blank lines (cursor opens on line 3).
+// Header plus two blank lines: the cursor opens on line 3.
 func (e Entry) NewContents(f Format) string {
 	return f.Render(f.Header, e.Date) + "\n\n\n"
 }
 
-// DateFromPath derives the entry's date from its path and validates that the
-// path actually conforms to the configured layout. Validation is done by
-// re-deriving the canonical path from the parsed date and comparing, which
-// catches malformed paths regardless of the format in use.
+// DateFromPath validates the path by re-deriving it from the parsed date and
+// comparing, since parsing alone accepts a wrong weekday or an impossible date.
 func DateFromPath(root, file string, f Format) (time.Time, error) {
 	abs, err := filepath.Abs(file)
 	if err != nil {
@@ -61,13 +57,12 @@ func DateFromPath(root, file string, f Format) (time.Time, error) {
 	return date, nil
 }
 
-// dateFromRel is DateFromPath for a slash-separated path relative to the
-// journal root. It is the single definition of a valid entry path.
+// dateFromRel is the single definition of a valid entry path. rel is
+// slash-separated and relative to the journal root.
 func dateFromRel(rel string, f Format) (time.Time, error) {
 	rel = path.Clean(rel)
 	pattern := f.pathPattern()
 
-	// Canonical entry: the path parses and round-trips exactly.
 	if date, err := datefmt.Parse(pattern, rel); err == nil && path.Clean(f.RelPath(date)) == rel {
 		return date, nil
 	}

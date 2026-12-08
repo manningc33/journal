@@ -24,11 +24,10 @@ type Config struct {
 }
 
 type EditorConfig struct {
-	// Cmd is the editor to run. Empty means $VISUAL, then $EDITOR, then nvim.
+	// Empty means $VISUAL, then $EDITOR, then nvim.
 	Cmd string `toml:"cmd"`
-	// Args may contain the {line} and {file} placeholders. If {file} is
-	// absent the file path is appended as the final argument. Nil means the
-	// default for the editor: "+{line}" where that is understood.
+	// {line} and {file} are placeholders; the file is appended if {file} is absent.
+	// Nil means "+{line}" for editors that understand it.
 	Args []string `toml:"args"`
 	Line int      `toml:"line"`
 }
@@ -41,11 +40,10 @@ type LinterConfig struct {
 	FallbackPath string `toml:"fallback_path"`
 }
 
-// FormatConfig is the [format] table. It lives in entry, which owns the
-// date<->path layout, and is named here so the schema reads in one place.
+// FormatConfig is the [format] table. It is defined in entry, which owns the
+// date<->path layout.
 type FormatConfig = entry.Format
 
-// TransformConfig is the [format.transform] table.
 type TransformConfig = entry.Transform
 
 type CommitConfig struct {
@@ -77,9 +75,7 @@ func DefaultPath() string {
 	return filepath.Join(dir, "journal", "config.toml")
 }
 
-// Load reads configuration from path, layering it over Defaults. An empty path
-// uses DefaultPath; a missing file is not an error (defaults are used).
-// Every problem is reported here, prefixed with the file and the key.
+// An empty path uses DefaultPath. A missing file is not an error: the defaults are used.
 func Load(path string) (Config, error) {
 	cfg := Defaults()
 	if path == "" {
@@ -113,8 +109,7 @@ func Load(path string) (Config, error) {
 	return cfg, nil
 }
 
-// unknownKeys names the keys the config does not define, sorted. A misspelt
-// table is reported once, not again for each key inside it.
+// A misspelt table is reported once, not again for each key inside it.
 func unknownKeys(undecoded []toml.Key) []string {
 	seen := map[string]bool{}
 	for _, k := range undecoded {
@@ -134,7 +129,6 @@ next:
 	return keys
 }
 
-// validate keeps to checks that prevent a real failure later.
 func (c Config) validate() error {
 	switch {
 	case strings.TrimSpace(c.JournalDir) == "":

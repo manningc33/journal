@@ -10,8 +10,6 @@ import (
 	"time"
 )
 
-// A real SIGINT, delivered to this process while an interactive child runs,
-// must neither cancel the context nor stop the child; afterwards it cancels.
 func TestSignalContextRealInterrupt(t *testing.T) {
 	ctx, stop := SignalContext(context.Background())
 	defer stop()

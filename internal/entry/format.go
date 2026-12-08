@@ -12,8 +12,7 @@ import (
 	"github.com/manningc33/journal/internal/datefmt"
 )
 
-// Format holds the strftime-style date patterns. The defaults mirror the
-// original scripts' intentional formatting and round-trip exactly.
+// Format holds the strftime patterns for paths, the header and the commit date.
 type Format struct {
 	Dir       string    `toml:"dir"`    // directory under the journal root, e.g. "%Y/%m-%b"
 	File      string    `toml:"file"`   // filename, e.g. "%d-%a.md"
@@ -22,8 +21,7 @@ type Format struct {
 	Transform Transform `toml:"transform"`
 }
 
-// Transform applies text normalisation after date formatting, matching the
-// original scripts' `tr -s ' '` (squeeze) and lowercasing.
+// Transform matches the original scripts' `tr -s ' '` and lowercasing.
 type Transform struct {
 	Lowercase     bool `toml:"lowercase"`
 	SqueezeSpaces bool `toml:"squeeze_spaces"`
@@ -40,9 +38,7 @@ func DefaultFormat() Format {
 	}
 }
 
-// Render formats t with the given strftime pattern and applies the configured
-// text transforms. Patterns are checked by Validate; an invalid one renders
-// its bad specifiers verbatim.
+// Render does not validate: a bad specifier is rendered verbatim.
 func (f Format) Render(pattern string, t time.Time) string {
 	return f.Transform.apply(datefmt.Format(pattern, t))
 }
@@ -59,13 +55,11 @@ func (t Transform) apply(s string) string {
 	return s
 }
 
-// RelPath returns the entry path for date relative to the journal root,
-// slash-separated.
+// RelPath is slash-separated.
 func (f Format) RelPath(date time.Time) string {
 	return path.Join(filepath.ToSlash(f.Render(f.Dir, date)), f.Render(f.File, date))
 }
 
-// pathPattern is the strftime pattern RelPath renders.
 func (f Format) pathPattern() string {
 	if f.Dir == "" {
 		return f.File
@@ -73,8 +67,7 @@ func (f Format) pathPattern() string {
 	return f.Dir + "/" + f.File
 }
 
-// Validate reports the first problem that would stop the format from mapping
-// dates to entry paths and back. Errors start with the offending config key.
+// Errors start with the offending config key.
 func (f Format) Validate() error {
 	for _, p := range []struct{ key, pattern string }{
 		{"format.dir", f.Dir},
@@ -123,8 +116,7 @@ func (f Format) Validate() error {
 	return nil
 }
 
-// sampleDates covers every day of a leap year plus the year boundaries
-// around it, at a time of day with distinct hour, minute and second.
+// Every day of a leap year, plus the year boundaries around it.
 func sampleDates() []time.Time {
 	at := func(y int, m time.Month, d int) time.Time {
 		return time.Date(y, m, d, 16, 43, 9, 0, time.UTC)

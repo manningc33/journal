@@ -7,14 +7,12 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// CurrentVersion is the version this binary reports.
 func CurrentVersion() string {
 	return resolveVersion(Version, debug.ReadBuildInfo)
 }
 
-// resolveVersion prefers the ldflags value, then the version Go stamps into
-// the binary: the tag for `go install pkg@version`, or a pseudo-version
-// (with +dirty when there are local changes) for a build from a checkout.
+// Go stamps the tag for `go install pkg@version` and a pseudo-version for a
+// build from a checkout.
 func resolveVersion(ldflags string, read func() (*debug.BuildInfo, bool)) string {
 	if ldflags != "" {
 		return ldflags

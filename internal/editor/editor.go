@@ -13,8 +13,7 @@ import (
 	"github.com/manningc33/journal/internal/run"
 )
 
-// Fallback is the editor used when neither the config nor the environment
-// names one. It is what the original today.sh ran.
+// Fallback is what the original today.sh ran.
 const Fallback = "nvim"
 
 // plusLine lists editors (by base name) that open at line N when given +N.
@@ -26,7 +25,6 @@ var plusLine = map[string]bool{
 	"joe": true, "mcedit": true, "gedit": true,
 }
 
-// Open launches the editor on file. See Command for how it is chosen.
 func Open(ctx context.Context, r run.Runner, cfg config.EditorConfig, getenv func(string) string, file string) error {
 	name, args, err := Command(cfg, getenv, file)
 	if err != nil {
@@ -35,14 +33,9 @@ func Open(ctx context.Context, r run.Runner, cfg config.EditorConfig, getenv fun
 	return r.Interactive(ctx, name, args...)
 }
 
-// Command returns the editor invocation for file.
-//
-// The editor is cfg.Cmd, else $VISUAL, else $EDITOR, else Fallback. The
-// environment variables may carry arguments ("code --wait").
-//
-// cfg.Args, when set, is used as written: {line} becomes the cursor line and
-// {file} the path, which is appended if no argument mentions it. When unset,
-// editors known to accept +N get "+{line}" and any other gets just the file.
+// The editor is cfg.Cmd, else $VISUAL, else $EDITOR (which may carry arguments),
+// else Fallback. Unset cfg.Args means "+{line}" for editors in plusLine and
+// just the file for any other.
 func Command(cfg config.EditorConfig, getenv func(string) string, file string) (name string, args []string, err error) {
 	name, args, err = resolve(cfg.Cmd, getenv)
 	if err != nil {
@@ -68,7 +61,6 @@ func Command(cfg config.EditorConfig, getenv func(string) string, file string) (
 	return name, args, nil
 }
 
-// resolve picks the editor and any arguments its environment variable carries.
 func resolve(cmd string, getenv func(string) string) (string, []string, error) {
 	if cmd != "" {
 		return cmd, nil, nil
@@ -85,7 +77,6 @@ func resolve(cmd string, getenv func(string) string) (string, []string, error) {
 	return Fallback, nil, nil
 }
 
-// baseName is the program name without its directory or a Windows .exe.
 func baseName(name string) string {
 	base := filepath.Base(strings.ReplaceAll(name, `\`, "/"))
 	if ext := filepath.Ext(base); strings.EqualFold(ext, ".exe") {
@@ -94,11 +85,9 @@ func baseName(name string) string {
 	return strings.ToLower(base)
 }
 
-// split breaks s into words the way a shell would, with just enough quoting
-// for editor commands: whitespace separates words, single quotes are literal,
-// and double quotes group. A backslash escapes the next character outside
-// single quotes when backslashEscapes is set; it is off on Windows, where
-// backslashes are path separators.
+// split is a minimal shell word splitter: single quotes are literal, double
+// quotes group. backslashEscapes is off on Windows, where backslashes are path
+// separators.
 func split(s string, backslashEscapes bool) ([]string, error) {
 	var (
 		words  []string

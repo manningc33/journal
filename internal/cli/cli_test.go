@@ -303,7 +303,6 @@ func TestBadConfigIsReported(t *testing.T) {
 	}
 }
 
-// With no editor in the config, the environment decides, read through App.Getenv.
 func TestTodayUsesEditorFromEnvironment(t *testing.T) {
 	app, dir, fake := newApp(t)
 	env := map[string]string{"VISUAL": "code --wait", "EDITOR": "vim"}

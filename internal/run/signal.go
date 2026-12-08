@@ -11,20 +11,16 @@ import (
 // interactive counts the OS.Interactive children currently running.
 var interactive atomic.Int32
 
-// SignalContext returns a context that is cancelled by an interrupt (Ctrl-C),
-// which stops Capture commands such as git and the linter. Interrupts that
-// arrive while an Interactive child is running are ignored: they belong to
-// the child, and the work that follows it must still run.
-//
-// After the first interrupt cancels the context, a second one terminates the
-// process in the default way. Call stop to release the signal handler.
+// SignalContext is cancelled by Ctrl-C, except while an Interactive child runs:
+// that interrupt belongs to the child. A second interrupt after cancellation
+// terminates the process.
 func SignalContext(parent context.Context) (ctx context.Context, stop context.CancelFunc) {
 	ch := make(chan os.Signal, 1)
 	signal.Notify(ch, os.Interrupt)
 	return signalContext(parent, ch, func() { signal.Stop(ch) })
 }
 
-// signalContext is SignalContext with the signal source injected for tests.
+// signalContext takes the signal source as a parameter for tests.
 func signalContext(parent context.Context, ch <-chan os.Signal, release func()) (context.Context, context.CancelFunc) {
 	ctx, cancel := context.WithCancel(parent)
 	var once sync.Once

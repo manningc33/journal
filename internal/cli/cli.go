@@ -12,8 +12,7 @@ import (
 	"github.com/manningc33/journal/internal/run"
 )
 
-// Version is set at release build time via -ldflags. When empty, the
-// version comes from the build info Go embeds; see CurrentVersion.
+// Version is set via -ldflags at release; empty falls back to Go's build info.
 var Version string
 
 type App struct {
@@ -23,7 +22,7 @@ type App struct {
 	ConfigPath string // empty uses config.DefaultPath
 	// Nil means time.Now.
 	Now func() time.Time
-	// Getenv reads the environment. Nil means an empty environment.
+	// Nil means an empty environment.
 	Getenv func(string) string
 }
 

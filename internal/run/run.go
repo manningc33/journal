@@ -18,9 +18,8 @@ type Runner interface {
 
 type OS struct{}
 
-// Interactive implements Runner. The child owns the terminal while it runs:
-// an interrupt (Ctrl-C reaches the whole foreground process group) is left
-// for the child to handle, and neither kills it nor cancels a SignalContext.
+// Ctrl-C reaches the whole foreground process group; it is left for the child
+// to handle.
 func (OS) Interactive(ctx context.Context, name string, args ...string) error {
 	if err := ctx.Err(); err != nil {
 		return err

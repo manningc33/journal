@@ -7,7 +7,6 @@ import (
 	"time"
 )
 
-// waitCancelled reports whether ctx is cancelled within a short while.
 func waitCancelled(ctx context.Context) bool {
 	select {
 	case <-ctx.Done():
