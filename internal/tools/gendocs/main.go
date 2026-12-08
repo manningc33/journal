@@ -6,6 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"path/filepath"
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/cobra/doc"
@@ -24,11 +25,11 @@ func main() {
 	}
 }
 
-// generate writes each format whose directory is non-empty, replacing
-// whatever the directory held before.
+// generate writes each format whose directory is non-empty, replacing the
+// files an earlier run generated there.
 func generate(mdDir, manDir string) error {
 	if mdDir != "" {
-		if err := reset(mdDir); err != nil {
+		if err := reset(mdDir, ".md"); err != nil {
 			return err
 		}
 		if err := doc.GenMarkdownTree(root(), mdDir); err != nil {
@@ -36,7 +37,7 @@ func generate(mdDir, manDir string) error {
 		}
 	}
 	if manDir != "" {
-		if err := reset(manDir); err != nil {
+		if err := reset(manDir, ".1"); err != nil {
 			return err
 		}
 		header := &doc.GenManHeader{Title: "JOURNAL", Section: "1", Source: "journal"}
@@ -64,9 +65,20 @@ func disableAutoGenTag(c *cobra.Command) {
 	}
 }
 
-func reset(dir string) error {
-	if err := os.RemoveAll(dir); err != nil {
+// reset clears the files a previous run generated, leaving anything else in
+// dir alone.
+func reset(dir, ext string) error {
+	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
-	return os.MkdirAll(dir, 0o755)
+	old, err := filepath.Glob(filepath.Join(dir, "journal*"+ext))
+	if err != nil {
+		return err
+	}
+	for _, f := range old {
+		if err := os.Remove(f); err != nil {
+			return err
+		}
+	}
+	return nil
 }

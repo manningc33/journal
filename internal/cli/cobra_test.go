@@ -108,7 +108,7 @@ func TestTodayOffsetForms(t *testing.T) {
 
 func TestTodayRejectsUnknownFlag(t *testing.T) {
 	app, _, fake := newApp(t)
-	for _, arg := range []string{"-x", "--nope", "-1x"} {
+	for _, arg := range []string{"-x", "--nope", "-1x", "-99999999999999999999"} {
 		if err := app.Run(context.Background(), []string{"today", arg}); err == nil {
 			t.Errorf("today %s: expected an error", arg)
 		}

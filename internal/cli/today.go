@@ -41,7 +41,10 @@ func newTodayCmd(a App) *cobra.Command {
 			return nil, cobra.ShellCompDirectiveNoFileComp
 		},
 		RunE: func(cmd *cobra.Command, raw []string) error {
-			days, rest := splitOffset(raw)
+			days, rest, err := splitOffset(raw)
+			if err != nil {
+				return err
+			}
 			if err := parseFlags(cmd, rest); err != nil {
 				return fmt.Errorf("%w (run `journal today -h`)", err)
 			}
@@ -59,15 +62,18 @@ func newTodayCmd(a App) *cobra.Command {
 }
 
 // splitOffset pulls `-N` day offsets out of args. The last offset wins.
-func splitOffset(args []string) (days int, rest []string) {
+func splitOffset(args []string) (days int, rest []string, err error) {
 	for _, arg := range args {
-		if m := offsetRe.FindStringSubmatch(arg); m != nil {
-			days, _ = strconv.Atoi(m[1])
+		m := offsetRe.FindStringSubmatch(arg)
+		if m == nil {
+			rest = append(rest, arg)
 			continue
 		}
-		rest = append(rest, arg)
+		if days, err = strconv.Atoi(m[1]); err != nil {
+			return 0, nil, fmt.Errorf("day offset %s is out of range", arg)
+		}
 	}
-	return days, rest
+	return days, rest, nil
 }
 
 // parseFlags runs cobra's normal flag parsing for a command that sets
