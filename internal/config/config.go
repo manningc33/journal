@@ -26,10 +26,11 @@ type Config struct {
 }
 
 type EditorConfig struct {
-	// Empty means $VISUAL, then $EDITOR, then nvim.
-	Cmd string `toml:"cmd"`
-	// {line} and {file} are placeholders; the file is appended if {file} is absent.
-	// Nil means "+{line}" for editors that understand it.
+	// Cmd is the editor to run. Empty means $VISUAL, then $EDITOR, then nvim.
+	Cmd string `toml:"cmd,omitempty"`
+	// Args may contain the {line} and {file} placeholders. If {file} is
+	// absent the file path is appended as the final argument. Nil means the
+	// default for the editor: "+{line}" where that is understood.
 	Args []string `toml:"args"`
 	Line int      `toml:"line"`
 }
@@ -86,7 +87,7 @@ func Example() string { return example }
 
 // ExampleWithDir is Example with journal_dir set to dir.
 func ExampleWithDir(dir string) string {
-	return strings.Replace(example, `journal_dir = "~/journal"`, "journal_dir = "+TOMLString(dir), 1)
+	return strings.Replace(example, `journal_dir = "~/journal"`, tomlLine("journal_dir", dir), 1)
 }
 
 // DefaultPath returns the XDG-aware config location.

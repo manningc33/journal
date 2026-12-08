@@ -37,7 +37,7 @@ exec journal config edit
 exec journal config show
 stdout '^variant_tag = "index"$'
 stdout '^header = "# %B %e, %Y \(%A %H:%M\)"$'
-stdout '^# cmd is unset: \$VISUAL, then \$EDITOR, then nvim$'
+! stdout '^\[editor\]\ncmd'
 cp stdout shown.toml
 env JOURNAL_CONFIG=$WORK/shown.toml
 exec journal config show
