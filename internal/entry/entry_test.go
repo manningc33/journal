@@ -2,16 +2,15 @@ package entry
 
 import (
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
-
-	"github.com/manningc33/journal/internal/config"
 )
 
 func date() time.Time { return time.Date(2026, 6, 28, 16, 43, 0, 0, time.UTC) }
 
 func TestForLayout(t *testing.T) {
-	f := config.Defaults().Format
+	f := DefaultFormat()
 	e := For("/root", date(), f)
 	if want := filepath.FromSlash("/root/2026/06-jun"); e.Dir != want {
 		t.Errorf("dir = %q, want %q", e.Dir, want)
@@ -22,7 +21,7 @@ func TestForLayout(t *testing.T) {
 }
 
 func TestNewContents(t *testing.T) {
-	f := config.Defaults().Format
+	f := DefaultFormat()
 	got := For("/root", date(), f).NewContents(f)
 	if want := "# june 28, 2026 (sunday 16:43)\n\n\n"; got != want {
 		t.Errorf("contents = %q, want %q", got, want)
@@ -30,7 +29,7 @@ func TestNewContents(t *testing.T) {
 }
 
 func TestDateFromPathRoundTrips(t *testing.T) {
-	f := config.Defaults().Format
+	f := DefaultFormat()
 	root := t.TempDir()
 	path := filepath.Join(root, "2026", "06-jun", "28-sun.md")
 	got, err := DateFromPath(root, path, f)
@@ -72,7 +71,7 @@ func TestVariantNum(t *testing.T) {
 }
 
 func TestDateFromPathVariant(t *testing.T) {
-	f := config.Defaults().Format
+	f := DefaultFormat()
 	root := t.TempDir()
 	path := filepath.Join(root, "2026", "06-jun", "28-sun2.md")
 	got, err := DateFromPath(root, path, f)
@@ -85,7 +84,7 @@ func TestDateFromPathVariant(t *testing.T) {
 }
 
 func TestDateFromPathRejectsWrongWeekday(t *testing.T) {
-	f := config.Defaults().Format
+	f := DefaultFormat()
 	root := t.TempDir()
 	// 28th June 2026 is a Sunday; "mon" is inconsistent.
 	path := filepath.Join(root, "2026", "06-jun", "28-mon.md")
@@ -95,8 +94,122 @@ func TestDateFromPathRejectsWrongWeekday(t *testing.T) {
 }
 
 func TestDateFromPathRejectsOutsideRoot(t *testing.T) {
-	f := config.Defaults().Format
+	f := DefaultFormat()
 	if _, err := DateFromPath(t.TempDir(), "/elsewhere/2026/06-jun/28-sun.md", f); err == nil {
 		t.Error("expected error for path outside root")
+	}
+}
+
+func TestCustomFormatRoundTrips(t *testing.T) {
+	f := DefaultFormat()
+	f.Dir = "Log 1/%Y/Monday notes %m"
+	f.File = "Day 1 - %e %B.md"
+	root := t.TempDir()
+	for _, day := range []int{7, 28} {
+		d := time.Date(2026, 6, day, 0, 0, 0, 0, time.UTC)
+		for _, tr := range []Transform{
+			{Lowercase: true, SqueezeSpaces: true},
+			{Lowercase: true},
+			{SqueezeSpaces: true},
+			{},
+		} {
+			f.Transform = tr
+			e := For(root, d, f)
+			got, err := DateFromPath(root, e.Path, f)
+			if err != nil {
+				t.Errorf("%+v: DateFromPath(%q): %v", tr, e.Path, err)
+				continue
+			}
+			if !got.Equal(d) {
+				t.Errorf("%+v: DateFromPath(%q) = %s, want %s", tr, e.Path, got, d)
+			}
+		}
+	}
+
+	f.Transform = Transform{Lowercase: true, SqueezeSpaces: true}
+	if want := filepath.Join(root, "log 1", "2026", "monday notes 06", "day 1 - 7 june.md"); For(root, time.Date(2026, 6, 7, 0, 0, 0, 0, time.UTC), f).Path != want {
+		t.Errorf("path = %q, want %q", For(root, time.Date(2026, 6, 7, 0, 0, 0, 0, time.UTC), f).Path, want)
+	}
+	// Parse is lenient about case and spaces; the round trip is not.
+	for _, name := range []string{"Day 1 - 7 June.md", "day 1 -  7 june.md", "day 2 - 7 june.md", "day 1 - 07 june.md"} {
+		path := filepath.Join(root, "log 1", "2026", "monday notes 06", name)
+		if _, err := DateFromPath(root, path, f); err == nil {
+			t.Errorf("DateFromPath(%q): expected an error", path)
+		}
+	}
+}
+
+func TestValidateAcceptsDefaults(t *testing.T) {
+	if err := DefaultFormat().Validate(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestValidate(t *testing.T) {
+	with := func(edit func(*Format)) Format {
+		f := DefaultFormat()
+		edit(&f)
+		return f
+	}
+	cases := []struct {
+		name string
+		f    Format
+		want string // empty means valid
+	}{
+		{"year only in the file", with(func(f *Format) { f.Dir, f.File = "", "%Y-%m-%d-%a.md" }), ""},
+		{"literal words and digits", with(func(f *Format) { f.Dir, f.File = "Log 1/%Y/Monday %m", "Day 1 - %d %B.md" }), ""},
+		{"time of day in the name", with(func(f *Format) { f.File = "%d-%H%M-%a.md" }), ""},
+		{"verbatim transforms", with(func(f *Format) { f.Transform = Transform{}; f.File = "%e %B, %a.md" }), ""},
+
+		{"no year", with(func(f *Format) { f.Dir = "notes" }), "format.dir and format.file must together contain the year, month and day"},
+		{"no month", with(func(f *Format) { f.Dir = "%Y" }), "format.dir and format.file must together contain"},
+		{"no day", with(func(f *Format) { f.File = "entry-%a.md" }), "format.dir and format.file must together contain"},
+		{"weekday only", with(func(f *Format) { f.Dir, f.File = "%Y", "%A.md" }), "format.dir and format.file must together contain"},
+		{"digit before the extension", with(func(f *Format) { f.File = "%Y-%m-%d.md" }), "format.file: \"%Y-%m-%d.md\" renders names that end in a digit"},
+		{"digit with no extension", with(func(f *Format) { f.File = "%a-%d" }), "renders names that end in a digit"},
+		{"literal digit ending", with(func(f *Format) { f.File = "%d-%a v2.md" }), "renders names that end in a digit"},
+		{"empty file", with(func(f *Format) { f.File = "" }), "format.file: must not be empty"},
+		{"slash in file", with(func(f *Format) { f.File = "%m/%d-%a.md" }), "format.file: must not contain a path separator"},
+		{"backslash in file", with(func(f *Format) { f.File = `%m\%d-%a.md` }), "format.file: must not contain a path separator"},
+		{"backslash in dir", with(func(f *Format) { f.Dir = `%Y\%m-%b` }), "format.dir: use / between directories"},
+		{"absolute dir", with(func(f *Format) { f.Dir = "/%Y/%m-%b" }), "format.dir: must be relative to journal_dir"},
+		{"parent dir", with(func(f *Format) { f.Dir = "../%Y/%m-%b" }), `format.dir: must not contain ".."`},
+		{"parent dir inside", with(func(f *Format) { f.Dir = "%Y/../../%m-%b" }), `format.dir: must not contain ".."`},
+		{"bad header specifier", with(func(f *Format) { f.Header = "# %Q" }), `format.header: date format "# %Q": unexpected format "%Q"`},
+		{"bad commit specifier", with(func(f *Format) { f.Commit = "%" }), "format.commit: "},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			err := tc.f.Validate()
+			switch {
+			case tc.want == "" && err != nil:
+				t.Errorf("unexpected error: %v", err)
+			case tc.want != "" && (err == nil || !strings.Contains(err.Error(), tc.want)):
+				t.Errorf("error = %v, want it to contain %q", err, tc.want)
+			}
+		})
+	}
+}
+
+func TestValidatedFormatsRoundTripWithVariants(t *testing.T) {
+	root := t.TempDir()
+	f := DefaultFormat()
+	f.Dir, f.File = "", "%Y-%m-%d-%a.md"
+	if err := f.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	d := time.Date(2026, 6, 28, 0, 0, 0, 0, time.UTC)
+	e := For(root, d, f)
+	if want := filepath.Join(root, "2026-06-28-sun.md"); e.Path != want {
+		t.Fatalf("path = %q, want %q", e.Path, want)
+	}
+	for _, name := range []string{"2026-06-28-sun.md", "2026-06-28-sun2.md", "2026-06-28-sun13.md"} {
+		got, err := DateFromPath(root, filepath.Join(root, name), f)
+		if err != nil || !got.Equal(d) {
+			t.Errorf("DateFromPath(%s) = %v, %v", name, got, err)
+		}
+	}
+	if _, err := DateFromPath(root, filepath.Join(root, "sub", "2026-06-28-sun.md"), f); err == nil {
+		t.Error("an entry in a subdirectory should not match a format with no dir")
 	}
 }

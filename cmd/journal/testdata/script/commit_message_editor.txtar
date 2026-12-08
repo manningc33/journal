@@ -1,0 +1,93 @@
+# With no message, commit asks for one in the editor.
+exec git init -q -b main journal
+exec journal today
+rm editor.log
+
+# The message file opens without a cursor line, and names the entry.
+env FAKE_EDITOR_SAVES=$WORK/msg-1.txt
+exec journal commit
+stdout '^✓ committed 2026/06-jun/28-sun.md: 2026-06-28 went for a walk and slept early$'
+cmp journal/2026/06-jun/28-sun.md want-entry.md
+exec git -C journal log --format=%s
+cmp stdout want-log.txt
+# One argument, the message file: no +3.
+! grep '^\+' editor.log
+grep 'journal-commit-.*\.txt$' editor.log
+rm editor.log
+
+# The file alone also asks for the message.
+env FAKE_EDITOR_SAVES=$WORK/msg-2.txt
+exec journal commit journal/2026/06-jun/28-sun.md
+exec git -C journal log -1 --format=%s
+stdout '^2026-06-28 second thoughts$'
+cp journal/2026/06-jun/28-sun.md before.md
+
+# Leaving the message empty cancels, and nothing changes.
+env FAKE_EDITOR_SAVES=
+! exec journal commit
+stderr '^error: empty commit message; nothing was committed$'
+cmp journal/2026/06-jun/28-sun.md before.md
+env FAKE_EDITOR_SAVES=$WORK/msg-comment.txt
+! exec journal commit
+stderr '^error: empty commit message; nothing was committed$'
+cmp journal/2026/06-jun/28-sun.md before.md
+exec git -C journal log --format=%s
+cmp stdout want-log-2.txt
+exec git -C journal status --porcelain -- 2026
+! stdout .
+
+# An explicit editor with its own args keeps them, with {line} as 1.
+env JOURNAL_CONFIG=$WORK/explicit.toml
+env FAKE_EDITOR_SAVES=$WORK/msg-3.txt
+rm editor.log
+exec journal commit
+grep '^--wait$' editor.log
+grep '^\+1$' editor.log
+exec git -C journal log -1 --format=%s
+stdout '^2026-06-28 third time$'
+
+# The entry is checked before the editor opens.
+rm editor.log
+! exec journal commit journal/notes.md
+stderr 'is not a valid journal entry'
+! exists editor.log
+
+-- config.toml --
+journal_dir = "$WORK/journal"
+
+[linter]
+enabled = false
+-- explicit.toml --
+journal_dir = "$WORK/journal"
+
+[editor]
+cmd = "fake-editor"
+args = ["--wait", "+{line}"]
+
+[linter]
+enabled = false
+-- msg-1.txt --
+# a comment
+went for a walk
+  and slept early  
+-- msg-2.txt --
+second thoughts
+-- msg-comment.txt --
+# only a comment
+
+-- msg-3.txt --
+third time
+-- journal/notes.md --
+# h
+-- want-entry.md --
+# june 28, 2026 (sunday 16:43)
+
+
+
+
+> went for a walk and slept early
+-- want-log.txt --
+2026-06-28 went for a walk and slept early
+-- want-log-2.txt --
+2026-06-28 second thoughts
+2026-06-28 went for a walk and slept early

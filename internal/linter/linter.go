@@ -1,6 +1,5 @@
-// Package linter runs the configured markdown formatter over an entry. The step
-// is best-effort: if disabled or the binary cannot be found it is skipped with a
-// warning rather than failing the commit, matching the original script.
+// Package linter runs the markdown formatter over an entry. A disabled or
+// missing linter is skipped with a warning, as in the original script.
 package linter
 
 import (
@@ -13,14 +12,12 @@ import (
 	"github.com/manningc33/journal/internal/run"
 )
 
-// Lint formats file in place. Warnings are written to w; a hard failure of the
-// linter itself (when present) is returned as an error.
 func Lint(ctx context.Context, w io.Writer, r run.Runner, cfg config.LinterConfig, file string) error {
 	if !cfg.Enabled {
 		return nil
 	}
 
-	bin, ok := resolve(r, cfg)
+	bin, _, ok := Find(r, cfg)
 	if !ok {
 		fmt.Fprintf(w, "! warning: %s not found; skipping lint\n", cfg.Cmd)
 		return nil
@@ -34,15 +31,15 @@ func Lint(ctx context.Context, w io.Writer, r run.Runner, cfg config.LinterConfi
 	return nil
 }
 
-// resolve finds the linter binary: first on PATH, then the configured fallback.
-func resolve(r run.Runner, cfg config.LinterConfig) (string, bool) {
+// Find looks on PATH, then at the configured fallback path.
+func Find(r run.Runner, cfg config.LinterConfig) (path string, fallback, ok bool) {
 	if path, err := r.LookPath(cfg.Cmd); err == nil {
-		return path, true
+		return path, false, true
 	}
 	if cfg.FallbackPath != "" {
 		if _, err := os.Stat(cfg.FallbackPath); err == nil {
-			return cfg.FallbackPath, true
+			return cfg.FallbackPath, true, true
 		}
 	}
-	return "", false
+	return "", false, false
 }

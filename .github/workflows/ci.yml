@@ -5,37 +5,66 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# Steps call the same make targets as `make check`, so local and CI agree.
+defaults:
+  run:
+    shell: bash
+
 jobs:
   test:
-    runs-on: ubuntu-latest
+    name: test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          go-version: '1.26'
-          cache: true
+          persist-credentials: false
 
-      - name: Verify formatting
-        run: test -z "$(gofmt -l .)" || (gofmt -l . && exit 1)
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
 
       - name: Vet
-        run: go vet ./...
+        run: make vet
 
-      - name: Test (race + coverage)
-        run: go test -race -coverprofile=coverage.out ./...
+      - name: Test (race)
+        run: make test-race
 
       - name: Build
-        run: go build ./...
+        run: make build
 
+  # Platform-independent checks run once, on Linux.
   lint:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          go-version: '1.26'
-          cache: true
-      - uses: golangci/golangci-lint-action@v6
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          version: latest
+          go-version-file: go.mod
+
+      # Installs the pinned version and runs the linters with PR annotations.
+      - uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
+        with:
+          version-file: .golangci-lint-version
+
+      - name: Format check
+        run: make fmt-check
+
+      - name: Tidy check
+        run: make tidy-check
+
+      - name: Vulnerability scan
+        run: make vuln

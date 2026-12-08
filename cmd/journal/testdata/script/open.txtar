@@ -1,0 +1,65 @@
+# open takes any date and behaves like today for that day.
+exec journal open yesterday
+cmp journal/2026/06-jun/27-sat.md want-yesterday.md
+cmpenv editor.log want-editor.log
+rm editor.log
+
+# A calendar date, with the header stamped with the current time of day.
+exec journal open 2026-01-05
+cmp journal/2026/01-jan/05-mon.md want-january.md
+
+# The other forms.
+exec journal open today
+exists journal/2026/06-jun/28-sun.md
+exec journal open tomorrow
+exists journal/2026/06-jun/29-mon.md
+exec journal open -3
+exists journal/2026/06-jun/25-thu.md
+
+# open and today agree, byte for byte.
+exec journal today -2
+cp journal/2026/06-jun/26-fri.md via-today.md
+rm journal/2026/06-jun/26-fri.md
+exec journal open 2026-06-26
+cmp journal/2026/06-jun/26-fri.md via-today.md
+
+# -n adds another entry for that day.
+exec journal open yesterday -n
+exists journal/2026/06-jun/27-sat2.md
+
+# An existing entry is opened, not rewritten.
+cp edited.md journal/2026/06-jun/27-sat.md
+exec journal open yesterday
+cmp journal/2026/06-jun/27-sat.md edited.md
+
+# Anything else is rejected with the accepted forms, before anything is created.
+! exec journal open 2026-06-31
+stderr '^error: invalid date "2026-06-31": use today, yesterday, tomorrow, YYYY-MM-DD, or -N for N days ago$'
+! exists journal/2026/07-jul
+! exec journal open someday
+stderr '^error: invalid date "someday"'
+! exec journal open
+stderr '^error: open takes one date'
+! exec journal open today yesterday
+stderr '^error: open takes one date'
+
+-- config.toml --
+journal_dir = "$WORK/journal"
+
+[linter]
+enabled = false
+-- want-yesterday.md --
+# june 27, 2026 (saturday 16:43)
+
+
+-- want-january.md --
+# january 5, 2026 (monday 16:43)
+
+
+-- want-editor.log --
++3
+$WORK${/}journal${/}2026${/}06-jun${/}27-sat.md
+-- edited.md --
+# june 27, 2026 (saturday 16:43)
+
+a long day

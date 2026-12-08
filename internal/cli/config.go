@@ -1,0 +1,101 @@
+package cli
+
+import (
+	"context"
+	"fmt"
+
+	"github.com/spf13/cobra"
+
+	"github.com/manningc33/journal/internal/config"
+	"github.com/manningc33/journal/internal/editor"
+)
+
+func newConfigCmd(a App) *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   "config",
+		Short: "Show, locate or edit the configuration",
+		// A bare `config` shows the help; a wrong subcommand is an error.
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if len(args) > 0 {
+				return fmt.Errorf("unknown command %q for %q", args[0], cmd.CommandPath())
+			}
+			return cmd.Help()
+		},
+	}
+	cmd.AddCommand(
+		&cobra.Command{
+			Use:   "path",
+			Short: "Print the path of the config file in use",
+			Long: `Prints the path of the config file in use, whether or not it exists.
+
+It is $JOURNAL_CONFIG if set, else $XDG_CONFIG_HOME/journal/config.toml,
+else ~/.config/journal/config.toml.`,
+			Args:              cobra.NoArgs,
+			ValidArgsFunction: cobra.NoFileCompletions,
+			RunE: func(*cobra.Command, []string) error {
+				fmt.Fprintln(a.Out, a.configPath())
+				return nil
+			},
+		},
+		&cobra.Command{
+			Use:   "show",
+			Short: "Print the effective configuration as TOML",
+			Long: `Prints the configuration journal is using: the built-in defaults with
+the config file applied on top, and paths expanded.
+
+The output is valid TOML and can be saved as a config file.`,
+			Args:              cobra.NoArgs,
+			ValidArgsFunction: cobra.NoFileCompletions,
+			RunE: func(*cobra.Command, []string) error {
+				cfg, err := a.config()
+				if err != nil {
+					return err
+				}
+				fmt.Fprint(a.Out, cfg.TOML())
+				return nil
+			},
+		},
+		&cobra.Command{
+			Use:   "edit",
+			Short: "Open the config file in your editor",
+			Long: `Opens the config file in your editor, creating it from the commented
+starter config first if it does not exist.
+
+The file is checked when the editor exits. A problem is reported, and your
+edits are kept so you can fix it.`,
+			Args:              cobra.NoArgs,
+			ValidArgsFunction: cobra.NoFileCompletions,
+			RunE: func(cmd *cobra.Command, _ []string) error {
+				return a.configEdit(cmd.Context())
+			},
+		},
+	)
+	return cmd
+}
+
+func (a App) configEdit(ctx context.Context) error {
+	path := a.configPath()
+	have, err := exists(path)
+	if err != nil {
+		return err
+	}
+	// A config that does not load must still be editable.
+	cfg, loadErr := a.config()
+	if loadErr != nil {
+		cfg = config.Defaults()
+	}
+	if !have {
+		if err := writeNewFile(path, config.Example()); err != nil {
+			return err
+		}
+		a.done("created %s from the starter config", path)
+	}
+	if err := editor.OpenPlain(ctx, a.Runner, cfg.Editor, a.getenv, path); err != nil {
+		return fmt.Errorf("editor: %w", err)
+	}
+	if _, err := a.config(); err != nil {
+		return fmt.Errorf("%w\nyour edits are saved; run `journal config edit` again to fix it", err)
+	}
+	a.done("config %s is valid", path)
+	return nil
+}

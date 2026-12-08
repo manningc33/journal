@@ -1,0 +1,87 @@
+# With no file, commit records today's entry.
+exec git init -q -b main journal
+exec journal today
+exec journal commit wrote about the trip
+stdout '^✓ committed 2026/06-jun/28-sun.md: 2026-06-28 wrote about the trip$'
+cmp journal/2026/06-jun/28-sun.md want-one.md
+exec git -C journal log --format=%s
+cmp stdout want-log-1.txt
+
+# The two-argument form is unchanged.
+exec journal commit journal/2026/06-jun/28-sun.md 'named the file'
+exec git -C journal log -1 --format=%s
+stdout '^2026-06-28 named the file$'
+
+# A first word that looks like a path but does not exist is an error, not a message.
+! exec journal commit notes.md about something
+stderr '^error: file notes.md: '
+! exec journal commit journal/2026/06-jun/01-mon.md msg
+stderr '^error: file .*01-mon.md: '
+exec git -C journal status --porcelain
+! stdout .
+
+# Several entries today: the one with uncommitted changes is the one committed.
+exec journal today -n
+exec journal commit second entry
+stdout '^✓ committed 2026/06-jun/28-sun2.md: 2026-06-28 second entry$'
+exec git -C journal show --name-only --format= HEAD
+cmp stdout want-variant-only.txt
+
+# None has changes: commit stops and lists them.
+! exec journal commit which one
+cmpenv stderr want-none-changed.txt
+exec git -C journal log -1 --format=%s
+stdout '^2026-06-28 second entry$'
+
+# Both have changes: commit stops and lists them, and touches neither.
+cp edit-1.md journal/2026/06-jun/28-sun.md
+cp edit-2.md journal/2026/06-jun/28-sun2.md
+! exec journal commit which one
+cmpenv stderr want-both-changed.txt
+cmp journal/2026/06-jun/28-sun.md edit-1.md
+cmp journal/2026/06-jun/28-sun2.md edit-2.md
+
+# Naming the file settles it, and then only the other has changes.
+exec journal commit journal/2026/06-jun/28-sun.md first of two
+exec journal commit the remaining one
+stdout '^✓ committed 2026/06-jun/28-sun2.md: 2026-06-28 the remaining one$'
+exec git -C journal status --porcelain
+! stdout .
+
+# The default follows the clock, not the newest file.
+env JOURNAL_TEST_NOW=2026-06-29T08:00:00-07:00
+! exec journal commit monday
+stderr '^error: no entry for today \(.*29-mon.md\); run .journal today. first$'
+
+-- config.toml --
+journal_dir = "$WORK/journal"
+
+[linter]
+enabled = false
+-- want-one.md --
+# june 28, 2026 (sunday 16:43)
+
+
+
+
+> wrote about the trip
+-- want-log-1.txt --
+2026-06-28 wrote about the trip
+-- want-variant-only.txt --
+2026/06-jun/28-sun2.md
+-- want-none-changed.txt --
+error: today has 2 entries and none has uncommitted changes; name the one to commit:
+  $WORK${/}journal${/}2026${/}06-jun${/}28-sun.md
+  $WORK${/}journal${/}2026${/}06-jun${/}28-sun2.md
+-- want-both-changed.txt --
+error: today has 2 entries with uncommitted changes; name the one to commit:
+  $WORK${/}journal${/}2026${/}06-jun${/}28-sun.md
+  $WORK${/}journal${/}2026${/}06-jun${/}28-sun2.md
+-- edit-1.md --
+# june 28, 2026 (sunday 16:43)
+
+morning
+-- edit-2.md --
+# june 28, 2026 (sunday 16:43)
+
+evening

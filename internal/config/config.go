@@ -1,24 +1,23 @@
-// Package config loads journal settings from a TOML file, falling back to
-// defaults that reproduce the behavior of the original shell scripts. Every
-// user-tunable knob (paths, editor, linter and the date formats) lives here.
+// Package config loads journal settings from TOML over defaults that reproduce
+// the original shell scripts.
 package config
 
 import (
+	_ "embed"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
-	"regexp"
+	"runtime"
+	"sort"
 	"strings"
-	"time"
 
 	"github.com/BurntSushi/toml"
-	"github.com/manningc33/journal/internal/datefmt"
+
+	"github.com/manningc33/journal/internal/entry"
 )
 
-// Config is the fully resolved journal configuration.
 type Config struct {
-	// JournalDir is the root under which dated entries are stored.
 	JournalDir string       `toml:"journal_dir"`
 	Editor     EditorConfig `toml:"editor"`
 	Linter     LinterConfig `toml:"linter"`
@@ -26,141 +25,175 @@ type Config struct {
 	Commit     CommitConfig `toml:"commit"`
 }
 
-// EditorConfig controls how an entry is opened.
 type EditorConfig struct {
-	Cmd string `toml:"cmd"`
-	// Args may contain the {line} and {file} placeholders. If {file} is
-	// absent the file path is appended as the final argument.
+	// Empty means $VISUAL, then $EDITOR, then nvim.
+	Cmd string `toml:"cmd,omitempty"`
+	// {line} and {file} are placeholders; the file is appended if {file} is absent.
+	// Nil means "+{line}" for editors that understand it.
 	Args []string `toml:"args"`
-	// Line is the cursor line the editor opens on.
-	Line int `toml:"line"`
+	Line int      `toml:"line"`
 }
 
-// LinterConfig controls the optional markdown lint/format step on commit.
 type LinterConfig struct {
 	Enabled bool     `toml:"enabled"`
 	Cmd     string   `toml:"cmd"`
 	Args    []string `toml:"args"`
-	// FallbackPath is used when Cmd is not found on PATH.
+	// Used when Cmd is not on PATH.
 	FallbackPath string `toml:"fallback_path"`
 }
 
-// FormatConfig holds the strftime-style date patterns. These mirror the
-// original scripts' intentional formatting and should round-trip exactly.
-type FormatConfig struct {
-	Dir       string          `toml:"dir"`    // directory under JournalDir, e.g. "%Y/%m-%b"
-	File      string          `toml:"file"`   // filename, e.g. "%d-%a.md"
-	Header    string          `toml:"header"` // first line of a new entry
-	Commit    string          `toml:"commit"` // date prefix of the commit message
-	Transform TransformConfig `toml:"transform"`
-}
+// FormatConfig is the [format] table. It is defined in entry, which owns the
+// date<->path layout.
+type FormatConfig = entry.Format
 
-// TransformConfig applies text normalisation after date formatting, matching
-// the original scripts' `tr -s ' '` (squeeze) and lowercasing.
-type TransformConfig struct {
-	Lowercase     bool `toml:"lowercase"`
-	SqueezeSpaces bool `toml:"squeeze_spaces"`
-}
+type TransformConfig = entry.Transform
 
-// CommitConfig controls the text appended to an entry when committed.
 type CommitConfig struct {
-	// AppendFormat is appended verbatim; {message} is replaced with the
-	// commit message.
+	// {message} is replaced with the commit message.
 	AppendFormat string `toml:"append_format"`
+	// One of the VariantTag* presets.
+	VariantTag string `toml:"variant_tag"`
 }
+
+const (
+	VariantTagOff      = "off"      // 2026-06-28 msg
+	VariantTagIndex    = "index"    // 2026-06-28 [2] msg
+	VariantTagFraction = "fraction" // 2026-06-28 [2/2] msg
+)
 
 // Defaults returns a Config equivalent to the original today.sh / jcommit.sh.
 func Defaults() Config {
 	return Config{
 		JournalDir: "~/journal",
-		Editor: EditorConfig{
-			Cmd:  "nvim",
-			Args: []string{"+{line}"},
-			Line: 3,
-		},
+		Editor:     EditorConfig{Line: 3},
 		Linter: LinterConfig{
 			Enabled:      true,
 			Cmd:          "markdownlint-cli2",
 			Args:         []string{"--fix"},
 			FallbackPath: "~/.local/share/nvim/mason/bin/markdownlint-cli2",
 		},
-		Format: FormatConfig{
-			Dir:       "%Y/%m-%b",
-			File:      "%d-%a.md",
-			Header:    "# %B %e, %Y (%A %H:%M)",
-			Commit:    "%Y-%m-%d",
-			Transform: TransformConfig{Lowercase: true, SqueezeSpaces: true},
-		},
-		Commit: CommitConfig{AppendFormat: "\n\n> {message}\n"},
+		Format: entry.DefaultFormat(),
+		Commit: CommitConfig{AppendFormat: "\n\n> {message}\n", VariantTag: VariantTagOff},
 	}
 }
 
-// DefaultPath returns the XDG-aware config location.
-func DefaultPath() string {
-	dir := os.Getenv("XDG_CONFIG_HOME")
+//go:embed config.example.toml
+var example string
+
+// Example is the commented starter config. Every value in it is the built-in default.
+func Example() string { return example }
+
+func ExampleWithDir(dir string) string {
+	return strings.Replace(example, `journal_dir = "~/journal"`, tomlLine("journal_dir", dir), 1)
+}
+
+func DefaultPath(getenv func(string) string) string {
+	dir := getenv("XDG_CONFIG_HOME")
 	if dir == "" {
-		dir = filepath.Join(home(), ".config")
+		dir = filepath.Join(home(getenv), ".config")
 	}
 	return filepath.Join(dir, "journal", "config.toml")
 }
 
-// Load reads configuration from path, layering it over Defaults. An empty path
-// uses DefaultPath; a missing file is not an error (defaults are used).
-func Load(path string) (Config, error) {
+// A missing file is not an error: the defaults are used.
+func Load(path string, getenv func(string) string) (Config, error) {
 	cfg := Defaults()
-	if path == "" {
-		path = DefaultPath()
-	}
-	if _, err := os.Stat(path); err == nil {
-		if _, err := toml.DecodeFile(path, &cfg); err != nil {
-			return cfg, fmt.Errorf("config %s: %w", path, err)
-		}
-	} else if !errors.Is(err, os.ErrNotExist) {
+	fail := func(err error) (Config, error) {
 		return cfg, fmt.Errorf("config %s: %w", path, err)
 	}
+	if _, err := os.Stat(path); err == nil {
+		md, err := toml.DecodeFile(path, &cfg)
+		if err != nil {
+			return fail(err)
+		}
+		if keys := unknownKeys(md.Undecoded()); len(keys) > 0 {
+			noun := "key"
+			if len(keys) > 1 {
+				noun = "keys"
+			}
+			return fail(fmt.Errorf("unknown %s: %s", noun, strings.Join(keys, ", ")))
+		}
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return fail(err)
+	}
 
-	cfg.JournalDir = expandPath(cfg.JournalDir)
-	cfg.Linter.FallbackPath = expandPath(cfg.Linter.FallbackPath)
-	if cfg.JournalDir == "" {
-		return cfg, errors.New("journal_dir is not set")
+	// Expand first, so a journal_dir that is only an unset $VAR is caught.
+	cfg.JournalDir = cleanPath(expandPath(cfg.JournalDir, getenv))
+	cfg.Linter.FallbackPath = cleanPath(expandPath(cfg.Linter.FallbackPath, getenv))
+	if err := cfg.validate(); err != nil {
+		return fail(err)
 	}
 	return cfg, nil
 }
 
-// Render formats t with the given strftime pattern and applies the configured
-// text transforms.
-func (f FormatConfig) Render(pattern string, t time.Time) string {
-	return f.Transform.apply(datefmt.Format(pattern, t))
+// A misspelt table is reported once, not again for each key inside it.
+func unknownKeys(undecoded []toml.Key) []string {
+	seen := map[string]bool{}
+	for _, k := range undecoded {
+		seen[k.String()] = true
+	}
+	var keys []string
+next:
+	for _, k := range undecoded {
+		for i := 1; i < len(k); i++ {
+			if seen[k[:i].String()] {
+				continue next
+			}
+		}
+		keys = append(keys, k.String())
+	}
+	sort.Strings(keys)
+	return keys
 }
 
-var multiSpace = regexp.MustCompile(` +`)
-
-func (t TransformConfig) apply(s string) string {
-	if t.SqueezeSpaces {
-		s = multiSpace.ReplaceAllString(s, " ")
+func (c Config) validate() error {
+	switch {
+	case strings.TrimSpace(c.JournalDir) == "":
+		return errors.New("journal_dir: must be set")
+	case c.Editor.Line < 1:
+		return fmt.Errorf("editor.line: must be 1 or greater, got %d", c.Editor.Line)
+	case c.Linter.Enabled && strings.TrimSpace(c.Linter.Cmd) == "":
+		return errors.New("linter.cmd: must be set when linter.enabled is true")
 	}
-	if t.Lowercase {
-		s = strings.ToLower(s)
+	switch c.Commit.VariantTag {
+	case VariantTagOff, VariantTagIndex, VariantTagFraction:
+	default:
+		return fmt.Errorf("commit.variant_tag: must be %q, %q or %q, got %q",
+			VariantTagOff, VariantTagIndex, VariantTagFraction, c.Commit.VariantTag)
 	}
-	return s
+	return c.Format.Validate()
 }
 
-// expandPath resolves a leading ~ and any $ENV references.
-func expandPath(p string) string {
+// cleanPath normalises separators, so paths print and compare consistently on Windows.
+func cleanPath(p string) string {
+	if strings.TrimSpace(p) == "" {
+		return p
+	}
+	return filepath.Clean(p)
+}
+
+func expandPath(p string, getenv func(string) string) string {
 	if p == "" {
 		return p
 	}
-	p = os.ExpandEnv(p)
+	p = os.Expand(p, getenv)
 	switch {
 	case p == "~":
-		return home()
-	case strings.HasPrefix(p, "~/"):
-		return filepath.Join(home(), p[2:])
+		return home(getenv)
+	case strings.HasPrefix(p, "~/"), filepath.Separator == '\\' && strings.HasPrefix(p, `~\`):
+		return filepath.Join(home(getenv), p[2:])
 	}
 	return p
 }
 
-func home() string {
+func home(getenv func(string) string) string {
+	key := "HOME"
+	if runtime.GOOS == "windows" {
+		key = "USERPROFILE"
+	}
+	if h := getenv(key); h != "" {
+		return h
+	}
 	h, _ := os.UserHomeDir()
 	return h
 }

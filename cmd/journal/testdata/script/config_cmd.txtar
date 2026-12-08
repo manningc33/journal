@@ -1,0 +1,65 @@
+# config path names the file in use, whether or not it exists.
+env JOURNAL_CONFIG=$WORK/conf/config.toml
+exec journal config path
+cmpenv stdout want-path.txt
+! exists conf/config.toml
+
+# Without JOURNAL_CONFIG it follows XDG_CONFIG_HOME.
+env JOURNAL_CONFIG=
+env XDG_CONFIG_HOME=$WORK/xdg
+exec journal config path
+cmpenv stdout want-xdg-path.txt
+env JOURNAL_CONFIG=$WORK/conf/config.toml
+
+# config edit creates the file from the starter config and checks the result.
+exec journal config edit
+stdout '^✓ created .*config.toml from the starter config$'
+stdout '^✓ config .*config.toml is valid$'
+grep '^# journal configuration' conf/config.toml
+# The config is opened without a cursor line.
+cmpenv editor.log want-editor.log
+
+# A broken edit is reported and kept.
+env FAKE_EDITOR_SAVES=$WORK/broken.toml
+! exec journal config edit
+stderr '^error: config .*config.toml: unknown key: typo$'
+stderr 'your edits are saved; run .journal config edit. again to fix it$'
+grep '^typo = 1$' conf/config.toml
+
+# It can be opened again to fix it, and other commands name the problem.
+! exec journal config show
+stderr 'unknown key: typo'
+env FAKE_EDITOR_SAVES=$WORK/fixed.toml
+exec journal config edit
+! stdout created
+
+# config show prints the effective config as TOML that loads back the same.
+exec journal config show
+stdout '^variant_tag = "index"$'
+stdout '^header = "# %B %e, %Y \(%A %H:%M\)"$'
+! stdout '^\[editor\]\ncmd'
+cp stdout shown.toml
+env JOURNAL_CONFIG=$WORK/shown.toml
+exec journal config show
+cmp stdout shown.toml
+
+# A bare `config` shows its subcommands.
+exec journal config
+stdout '^  path '
+! exec journal config bogus
+stderr '^error: unknown command "bogus" for "journal config"$'
+
+-- broken.toml --
+journal_dir = "$WORK/journal"
+typo = 1
+-- fixed.toml --
+journal_dir = "$WORK/journal"
+
+[commit]
+variant_tag = "index"
+-- want-path.txt --
+$WORK${/}conf${/}config.toml
+-- want-xdg-path.txt --
+$WORK${/}xdg${/}journal${/}config.toml
+-- want-editor.log --
+$WORK${/}conf${/}config.toml

@@ -1,0 +1,114 @@
+# Without JOURNAL_CONFIG the config is read from $XDG_CONFIG_HOME/journal.
+env JOURNAL_CONFIG=
+env XDG_CONFIG_HOME=$WORK/xdg
+exec journal today
+exists from-xdg/2026/06-jun/28-sun.md
+
+# A config that does not parse stops every command and names the file.
+env JOURNAL_CONFIG=$WORK/broken.toml
+! exec journal today
+stderr '^error: config .*broken.toml'
+
+# A date format with an unknown specifier is rejected up
+# front, naming the setting, before anything is created.
+env JOURNAL_CONFIG=$WORK/bad-format.toml
+! exec journal today
+stderr '^error: config .*bad-format.toml: format.header: date format "# %Q %Y": unexpected format "%Q"'
+! exists bad
+
+env JOURNAL_CONFIG=$WORK/lone-percent.toml
+! exec journal today
+stderr 'format.file: date format "%d-%a.md%": stray "%"'
+
+# A misspelt key is an error, not silently ignored. Every unknown key is listed.
+env JOURNAL_CONFIG=$WORK/typo.toml
+! exec journal today
+stderr '^error: config .*typo.toml: unknown keys: editor.cmdd, formt, journal_dirr$'
+
+# The path format has to identify the day: this one has no year.
+env JOURNAL_CONFIG=$WORK/no-year.toml
+! exec journal today
+stderr '^error: config .*no-year.toml: format.dir and format.file must together contain the year, month and day'
+! exists bad
+
+# A name ending in a digit would make `today -n` entries ambiguous.
+env JOURNAL_CONFIG=$WORK/digit-name.toml
+! exec journal today
+stderr 'format.file: "%Y-%m-%d.md" renders names that end in a digit before the extension \(2024-01-01.md\)'
+stderr 'end the name with a non-digit such as %a'
+
+# Entries have to stay inside journal_dir.
+env JOURNAL_CONFIG=$WORK/escape.toml
+! exec journal today
+stderr 'format.dir: must not contain ".."'
+env JOURNAL_CONFIG=$WORK/file-sep.toml
+! exec journal today
+stderr 'format.file: must not contain a path separator'
+
+env JOURNAL_CONFIG=$WORK/line.toml
+! exec journal today
+stderr 'editor.line: must be 1 or greater, got 0'
+env JOURNAL_CONFIG=$WORK/linter.toml
+! exec journal today
+stderr 'linter.cmd: must be set when linter.enabled is true'
+env JOURNAL_CONFIG=$WORK/no-dir.toml
+! exec journal today
+stderr 'journal_dir: must be set'
+
+-- typo.toml --
+journal_dirr = "$WORK/bad"
+
+[editor]
+cmdd = "vim"
+
+[formt]
+dir = "%Y"
+-- no-year.toml --
+journal_dir = "$WORK/bad"
+
+[format]
+dir = "notes"
+-- digit-name.toml --
+journal_dir = "$WORK/bad"
+
+[format]
+dir  = "%Y"
+file = "%Y-%m-%d.md"
+-- escape.toml --
+journal_dir = "$WORK/bad"
+
+[format]
+dir = "../%Y/%m-%b"
+-- file-sep.toml --
+journal_dir = "$WORK/bad"
+
+[format]
+dir  = "%Y"
+file = "%m-%b/%d-%a.md"
+-- line.toml --
+journal_dir = "$WORK/bad"
+
+[editor]
+line = 0
+-- linter.toml --
+journal_dir = "$WORK/bad"
+
+[linter]
+cmd = ""
+-- no-dir.toml --
+journal_dir = ""
+-- bad-format.toml --
+journal_dir = "$WORK/bad"
+
+[format]
+header = "# %Q %Y"
+-- lone-percent.toml --
+journal_dir = "$WORK/bad"
+
+[format]
+file = "%d-%a.md%"
+-- xdg/journal/config.toml --
+journal_dir = "$WORK/from-xdg"
+
+-- broken.toml --
+journal_dir = [not toml

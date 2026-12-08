@@ -1,0 +1,93 @@
+# A commit that fails leaves the entry and the index exactly as they were, so
+# running the same command again appends the message once.
+exec git init -q -b main journal
+exec journal today
+cp staged.txt journal/staged.txt
+exec git -C journal add staged.txt
+
+# The linter rewrites the file and then fails.
+env FAKE_LINTER_FAIL=1
+! exec journal commit journal/2026/06-jun/28-sun.md wrote a bit
+stderr 'lint .*28-sun.md'
+stderr 'MD999'
+cmp journal/2026/06-jun/28-sun.md want-original.md
+exec git -C journal status --porcelain
+cmp stdout want-status.txt
+! exec git -C journal rev-parse -q --verify HEAD
+env FAKE_LINTER_FAIL=
+
+# git refuses the commit (a failing pre-commit hook).
+cp pre-commit journal/.git/hooks/pre-commit
+chmod 755 journal/.git/hooks/pre-commit
+! exec journal commit journal/2026/06-jun/28-sun.md wrote a bit
+stderr 'git commit'
+stderr 'hook says no'
+cmp journal/2026/06-jun/28-sun.md want-original.md
+# The untracked entry is untracked again, and the staged file is still staged.
+exec git -C journal status --porcelain
+cmp stdout want-status.txt
+! exec git -C journal rev-parse -q --verify HEAD
+
+# The retry succeeds and the message is there once.
+rm journal/.git/hooks/pre-commit
+exec journal commit journal/2026/06-jun/28-sun.md wrote a bit
+cmp journal/2026/06-jun/28-sun.md want-committed.md
+exec git -C journal log --format=%s
+cmp stdout want-log.txt
+
+# The same with a tracked entry: a failed commit leaves no trace.
+cp pre-commit journal/.git/hooks/pre-commit
+chmod 755 journal/.git/hooks/pre-commit
+! exec journal commit journal/2026/06-jun/28-sun.md again
+cmp journal/2026/06-jun/28-sun.md want-committed.md
+exec git -C journal status --porcelain
+cmp stdout want-status-tracked.txt
+exec git -C journal log --format=%s
+cmp stdout want-log.txt
+
+# Outside a git repository nothing is touched.
+exec journal today -1
+env JOURNAL_CONFIG=$WORK/plain.toml
+mkdir plain/2026/06-jun
+cp journal/2026/06-jun/27-sat.md plain/2026/06-jun/27-sat.md
+! exec journal commit plain/2026/06-jun/27-sat.md msg
+stderr 'plain is not a git repository \(run `git init` there first\)'
+cmp plain/2026/06-jun/27-sat.md journal/2026/06-jun/27-sat.md
+
+-- config.toml --
+journal_dir = "$WORK/journal"
+
+[linter]
+enabled = true
+cmd = "fake-linter"
+args = []
+fallback_path = ""
+-- plain.toml --
+journal_dir = "$WORK/plain"
+
+[linter]
+enabled = false
+-- staged.txt --
+staged by the user
+-- pre-commit --
+#!/bin/sh
+echo "hook says no" >&2
+exit 1
+-- want-original.md --
+# june 28, 2026 (sunday 16:43)
+
+
+-- want-committed.md --
+# june 28, 2026 (sunday 16:43)
+
+
+
+
+> wrote a bit
+-- want-status.txt --
+A  staged.txt
+?? 2026/
+-- want-status-tracked.txt --
+A  staged.txt
+-- want-log.txt --
+2026-06-28 wrote a bit

@@ -1,0 +1,102 @@
+# commit records exactly the named entry. Everything else in the repository,
+# staged or not, is left as it was.
+exec git init -q -b main journal
+exec journal today
+exec journal today -n
+cp staged.txt journal/staged.txt
+cp unstaged.txt journal/unstaged.txt
+exec git -C journal add staged.txt
+
+# A brand-new, untracked entry.
+exec journal commit journal/2026/06-jun/28-sun.md first
+exec git -C journal show --name-only --format=%s HEAD
+cmp stdout want-first.txt
+# The same-day variant and the unrelated files are untouched.
+exec git -C journal status --porcelain
+cmp stdout want-status-1.txt
+cmp journal/2026/06-jun/28-sun2.md want-untouched-variant.md
+
+# An already-tracked entry.
+exec journal commit journal/2026/06-jun/28-sun.md second
+exec git -C journal show --name-only --format=%s HEAD
+cmp stdout want-second.txt
+exec git -C journal status --porcelain
+cmp stdout want-status-1.txt
+
+# A partially staged entry: the commit holds the whole file as it is on disk.
+cp partly-staged.md journal/2026/06-jun/28-sun.md
+exec git -C journal add 2026/06-jun/28-sun.md
+cp fully-edited.md journal/2026/06-jun/28-sun.md
+exec journal commit journal/2026/06-jun/28-sun.md third
+exec git -C journal show HEAD:2026/06-jun/28-sun.md
+cmp stdout want-third.md
+exec git -C journal show --name-only --format=%s HEAD
+cmp stdout want-third.txt
+exec git -C journal status --porcelain
+cmp stdout want-status-1.txt
+
+# The variant is committed on its own, when asked.
+exec journal commit journal/2026/06-jun/28-sun2.md variant
+exec git -C journal show --name-only --format=%s HEAD
+cmp stdout want-variant.txt
+exec git -C journal status --porcelain
+cmp stdout want-status-2.txt
+
+# The file that was staged before all this is still staged, unchanged.
+exec git -C journal diff --cached --name-only
+stdout '^staged.txt$'
+! stdout sun
+
+-- config.toml --
+journal_dir = "$WORK/journal"
+
+[linter]
+enabled = false
+-- staged.txt --
+staged by the user
+-- unstaged.txt --
+not staged
+-- partly-staged.md --
+# june 28, 2026 (sunday 16:43)
+
+staged line
+-- fully-edited.md --
+# june 28, 2026 (sunday 16:43)
+
+staged line
+later line
+-- want-first.txt --
+2026-06-28 first
+
+2026/06-jun/28-sun.md
+-- want-second.txt --
+2026-06-28 second
+
+2026/06-jun/28-sun.md
+-- want-third.txt --
+2026-06-28 third
+
+2026/06-jun/28-sun.md
+-- want-third.md --
+# june 28, 2026 (sunday 16:43)
+
+staged line
+later line
+
+
+> third
+-- want-variant.txt --
+2026-06-28 variant
+
+2026/06-jun/28-sun2.md
+-- want-status-1.txt --
+A  staged.txt
+?? 2026/06-jun/28-sun2.md
+?? unstaged.txt
+-- want-status-2.txt --
+A  staged.txt
+?? unstaged.txt
+-- want-untouched-variant.md --
+# june 28, 2026 (sunday 16:43)
+
+

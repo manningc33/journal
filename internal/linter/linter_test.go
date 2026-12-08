@@ -3,6 +3,8 @@ package linter
 import (
 	"context"
 	"io"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -48,5 +50,25 @@ func TestLintSkipsWhenMissing(t *testing.T) {
 	}
 	if !strings.Contains(buf.String(), "skipping lint") {
 		t.Errorf("expected warning, got %q", buf.String())
+	}
+}
+
+func TestFind(t *testing.T) {
+	fallback := filepath.Join(t.TempDir(), "lint")
+	if err := os.WriteFile(fallback, nil, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	cfg := config.LinterConfig{Enabled: true, Cmd: "lint", FallbackPath: fallback}
+
+	if path, fb, ok := Find(&run.Fake{}, cfg); !ok || fb || path != "/fake/bin/lint" {
+		t.Errorf("on PATH: %q, %v, %v", path, fb, ok)
+	}
+	missing := &run.Fake{NotFound: map[string]bool{"lint": true}}
+	if path, fb, ok := Find(missing, cfg); !ok || !fb || path != fallback {
+		t.Errorf("fallback: %q, %v, %v", path, fb, ok)
+	}
+	cfg.FallbackPath = filepath.Join(t.TempDir(), "gone")
+	if _, _, ok := Find(missing, cfg); ok {
+		t.Error("found a linter that is nowhere")
 	}
 }
