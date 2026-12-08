@@ -13,7 +13,7 @@ import (
 	"github.com/manningc33/journal/internal/run"
 )
 
-var update = flag.Bool("update", false, "rewrite golden files")
+var updateGolden = flag.Bool("update", false, "rewrite golden files")
 
 func runOut(t *testing.T, args ...string) string {
 	t.Helper()
@@ -35,12 +35,13 @@ func TestHelpGolden(t *testing.T) {
 		"init":   {"init", "--help"},
 		"doctor": {"doctor", "--help"},
 		"config": {"config", "--help"},
+		"update": {"update", "--help"},
 	}
 	for name, args := range cases {
 		t.Run(name, func(t *testing.T) {
 			got := runOut(t, args...)
 			golden := filepath.Join("testdata", "help-"+name+".golden")
-			if *update {
+			if *updateGolden {
 				if err := os.WriteFile(golden, []byte(got), 0o644); err != nil {
 					t.Fatal(err)
 				}

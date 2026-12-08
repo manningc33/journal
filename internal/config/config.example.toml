@@ -65,3 +65,8 @@ append_format = "\n\n> {message}\n"
 #   "fraction" -> 2026-06-28 [2/2] msg   (the total is the entries present at commit time)
 # A day with a single entry is never tagged.
 variant_tag = "off"
+
+[update]
+# Print one line, at most once a day, when a newer release is out. The check
+# runs in the background and only when journal is used in a terminal.
+notify = true

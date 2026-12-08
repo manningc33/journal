@@ -14,6 +14,7 @@ Available Commands:
   init        Set up the journal directory, its git repository and a starter config
   open        Open the entry for any date
   today       Open today's entry (or the one from N days ago)
+  update      Update journal to the latest release
   version     Print the version
 
 Flags:

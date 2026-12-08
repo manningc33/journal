@@ -1,7 +1,4 @@
 BINARY := journal
-PKG := github.com/manningc33/journal
-VERSION := $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
-LDFLAGS := -ldflags "-X $(PKG)/internal/cli.Version=$(VERSION)"
 
 # Tool versions. CI reads the same .golangci-lint-version file.
 GOLANGCI_VERSION := $(shell cat .golangci-lint-version)
@@ -15,10 +12,10 @@ all: fmt check ## Format, then run every check
 check: fmt-check lint vet tidy-check test-race build vuln ## Run everything CI runs
 
 build: ## Build the journal binary into ./bin
-	go build $(LDFLAGS) -o bin/$(BINARY) ./cmd/journal
+	go build -o bin/$(BINARY) ./cmd/journal
 
 install: ## Install the journal binary to GOBIN
-	go install $(LDFLAGS) ./cmd/journal
+	go install ./cmd/journal
 
 test: ## Run unit tests
 	go test ./...

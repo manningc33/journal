@@ -38,6 +38,7 @@ journal commit <file> <msg>   # the same for the entry you name
 journal commit                # write the message in your editor
 journal doctor                # check the config, journal dir, git, editor and linter
 journal config path|show|edit # locate, print or edit the configuration
+journal update                # install the latest release (--check only reports)
 journal version
 journal help [command]
 ```
@@ -108,6 +109,21 @@ The config is checked when it loads.
 A misspelt key, or a path format that could not be mapped back to a date, is an error that names the file and the setting.
 
 Set `JOURNAL_CONFIG` to point at a config file in a non-standard location.
+
+### Updating
+
+`journal update` downloads the latest release for your system, checks it against the release's `checksums.txt` and replaces the binary.
+`journal update --check` only says whether a newer release exists.
+A copy installed with `go install` is not replaced: `update` prints the `go install` command to run instead.
+
+When a newer release is out, `journal` says so in one line after a command, at most once a day.
+The check runs in the background, so it never delays a command, and it only happens in a terminal and outside CI.
+Turn it off with:
+
+```toml
+[update]
+notify = false
+```
 
 ### Editor
 

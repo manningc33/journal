@@ -11,9 +11,11 @@ import (
 
 	"github.com/manningc33/journal/internal/config"
 	"github.com/manningc33/journal/internal/run"
+	"github.com/manningc33/journal/internal/update"
 )
 
-// Version is set via -ldflags at release; empty falls back to Go's build info.
+// Version is set via -ldflags by release builds only; empty falls back to Go's
+// build info.
 var Version string
 
 type App struct {
@@ -25,6 +27,17 @@ type App struct {
 	Now func() time.Time
 	// Nil means an empty environment.
 	Getenv func(string) string
+
+	Update update.Client
+	// Interactive says stderr is a terminal. The update notice needs it.
+	Interactive bool
+	// Empty means os.UserCacheDir.
+	CacheDir string
+	// The binary `update` replaces. Empty means the running one.
+	Executable string
+
+	// How long a finished command waits for the update check. Tests raise it.
+	noticeWait time.Duration
 }
 
 func (a App) getenv(key string) string {
@@ -47,7 +60,12 @@ func (a App) Run(ctx context.Context, args []string) error {
 		args = []string{} // nil would make cobra read os.Args
 	}
 	root.SetArgs(args)
-	return root.ExecuteContext(ctx)
+	notice := a.updateNotice(ctx, root, args)
+	err := root.ExecuteContext(ctx)
+	if err == nil {
+		notice()
+	}
+	return err
 }
 
 func NewRootCmd(a App) *cobra.Command {
@@ -73,6 +91,7 @@ Opens dated markdown entries in your editor and records them as git commits.`,
 		newInitCmd(a),
 		newDoctorCmd(a),
 		newConfigCmd(a),
+		newUpdateCmd(a),
 		newVersionCmd(a),
 	)
 	return root
