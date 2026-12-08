@@ -13,7 +13,8 @@ func TestLoadMissingFileUsesDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.Editor.Cmd != "nvim" || cfg.Linter.Cmd != "markdownlint-cli2" {
+	// No editor is named: it is resolved from the environment when opened.
+	if cfg.Editor.Cmd != "" || cfg.Editor.Args != nil || cfg.Editor.Line != 3 || cfg.Linter.Cmd != "markdownlint-cli2" {
 		t.Errorf("defaults not applied: %+v", cfg)
 	}
 	if cfg.Format.Dir != "%Y/%m-%b" {
@@ -125,6 +126,78 @@ func TestLoadRejectsBadFile(t *testing.T) {
 	}
 	if _, err := Load(path); err == nil {
 		t.Error("expected an error for an empty journal_dir")
+	}
+}
+
+func TestLoadValidates(t *testing.T) {
+	cases := []struct {
+		name, body, want string
+	}{
+		{"unknown top-level key", `journal_dirr = "x"`, "unknown key: journal_dirr"},
+		{"unknown nested key", "[editor]\ncmdd = \"vim\"", "unknown key: editor.cmdd"},
+		{"unknown table reported once", "[formt]\ndir = \"%Y\"\nfile = \"x\"", "unknown key: formt"},
+		{"several unknown keys, sorted", "zeta = 1\nalpha = 2\n[linter]\nargz = []", "unknown keys: alpha, linter.argz, zeta"},
+		{"blank journal_dir", `journal_dir = "  "`, "journal_dir: must be set"},
+		{"editor line zero", "[editor]\nline = 0", "editor.line: must be 1 or greater, got 0"},
+		{"editor line negative", "[editor]\nline = -4", "editor.line: must be 1 or greater, got -4"},
+		{"linter on with no cmd", "[linter]\ncmd = \"\"", "linter.cmd: must be set when linter.enabled is true"},
+		{"path without a year", "[format]\ndir = \"notes\"", "format.dir and format.file must together contain the year, month and day"},
+		{"name ending in a digit", "[format]\nfile = \"%a-%d.md\"", `format.file: "%a-%d.md" renders names that end in a digit`},
+		{"empty file format", "[format]\nfile = \"\"", "format.file: must not be empty"},
+		{"dir escaping the journal", "[format]\ndir = \"%Y/../..\"", `format.dir: must not contain ".."`},
+		{"absolute dir", "[format]\ndir = \"/%Y/%m-%b\"", "format.dir: must be relative to journal_dir"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "config.toml")
+			if err := os.WriteFile(path, []byte(tc.body+"\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			_, err := Load(path)
+			if err == nil {
+				t.Fatal("expected an error")
+			}
+			if want := "config " + path + ": " + tc.want; !strings.HasPrefix(err.Error(), want) {
+				t.Errorf("error = %q\nwant prefix %q", err, want)
+			}
+		})
+	}
+}
+
+func TestLoadAcceptsValidVariations(t *testing.T) {
+	cases := map[string]string{
+		"linter off with no cmd": "[linter]\nenabled = false\ncmd = \"\"",
+		"empty dir, full name":   "[format]\ndir = \"\"\nfile = \"%Y-%m-%d-%a.md\"",
+		"day of year":            "[format]\ndir = \"%Y\"\nfile = \"%j-%a.md\"",
+		"two digit year":         "[format]\ndir = \"%y/%m\"\nfile = \"%d-%a.md\"",
+		"no extension":           "[format]\nfile = \"%d-%a\"",
+		"transforms off":         "[format.transform]\nlowercase = false\nsqueeze_spaces = false",
+	}
+	for name, body := range cases {
+		t.Run(name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "config.toml")
+			if err := os.WriteFile(path, []byte(body+"\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := Load(path); err != nil {
+				t.Errorf("unexpected error: %v", err)
+			}
+		})
+	}
+}
+
+// args = [] is a deliberate "no arguments", distinct from leaving args out.
+func TestLoadEditorArgs(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.toml")
+	if err := os.WriteFile(path, []byte("[editor]\nargs = []\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Editor.Args == nil || len(cfg.Editor.Args) != 0 {
+		t.Errorf("editor.args = %#v, want an empty non-nil list", cfg.Editor.Args)
 	}
 }
 

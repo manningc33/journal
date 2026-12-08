@@ -31,9 +31,6 @@ stdout '^2026-06-27 ran -5 --fast$'
 -- config.toml --
 journal_dir = "$WORK/journal"
 
-[editor]
-cmd = "fake-editor"
-
 [linter]
 enabled = false
 -- want-entry.md --

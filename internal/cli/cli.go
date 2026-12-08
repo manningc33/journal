@@ -12,8 +12,9 @@ import (
 	"github.com/manningc33/journal/internal/run"
 )
 
-// Version is the build version, overridable via -ldflags at build time.
-var Version = "dev"
+// Version is set at release build time via -ldflags. When empty, the
+// version comes from the build info Go embeds; see CurrentVersion.
+var Version string
 
 type App struct {
 	Out        io.Writer
@@ -22,6 +23,15 @@ type App struct {
 	ConfigPath string // empty uses config.DefaultPath
 	// Nil means time.Now.
 	Now func() time.Time
+	// Getenv reads the environment. Nil means an empty environment.
+	Getenv func(string) string
+}
+
+func (a App) getenv(key string) string {
+	if a.Getenv == nil {
+		return ""
+	}
+	return a.Getenv(key)
 }
 
 func (a App) now() time.Time {
@@ -47,7 +57,7 @@ func NewRootCmd(a App) *cobra.Command {
 		Long: `journal - a terminal journaling tool
 
 Opens dated markdown entries in your editor and records them as git commits.`,
-		Version: Version,
+		Version: CurrentVersion(),
 		// main prints a single "error: ..." line; cobra stays quiet.
 		SilenceUsage:      true,
 		SilenceErrors:     true,

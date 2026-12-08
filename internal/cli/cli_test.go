@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -299,5 +300,19 @@ func TestBadConfigIsReported(t *testing.T) {
 		if err := app.Run(context.Background(), args); err == nil || !strings.Contains(err.Error(), "config") {
 			t.Errorf("journal %v: error = %v, want a config error", args, err)
 		}
+	}
+}
+
+// With no editor in the config, the environment decides, read through App.Getenv.
+func TestTodayUsesEditorFromEnvironment(t *testing.T) {
+	app, dir, fake := newApp(t)
+	env := map[string]string{"VISUAL": "code --wait", "EDITOR": "vim"}
+	app.Getenv = func(k string) string { return env[k] }
+	if err := app.Run(context.Background(), []string{"today"}); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"--wait", filepath.Join(dir, "2026", "06-jun", "28-sun.md")}
+	if len(fake.Calls) != 1 || fake.Calls[0].Name != "code" || !reflect.DeepEqual(fake.Calls[0].Args, want) {
+		t.Errorf("calls = %+v, want code %v", fake.Calls, want)
 	}
 }

@@ -2,7 +2,7 @@
 #
 # Copy to ~/.config/journal/config.toml (or set $XDG_CONFIG_HOME) and edit.
 # Every value below is also the built-in default, so a missing file behaves
-# exactly like this example. Date patterns use strftime-style tokens, the same
+# exactly like this example. Unknown keys are an error. Date patterns use strftime-style tokens, the same
 # ones you'd pass to `date +...`.
 #
 # This file reproduces the original today.sh / jcommit.sh setup 1:1.
@@ -11,9 +11,15 @@
 journal_dir = "~/journal"
 
 [editor]
-cmd  = "nvim"
-# {line} -> cursor line below; {file} -> entry path (appended if omitted).
-args = ["+{line}"]
+# The editor to run. Left unset, journal uses $VISUAL, then $EDITOR, then nvim.
+# cmd = "nvim"
+#
+# Arguments for the editor. {line} -> cursor line below; {file} -> entry path
+# (appended if omitted). Left unset, editors known to accept +N (vim, nvim,
+# nano, emacs, helix, micro, kakoune, ...) get ["+{line}"] and any other gets
+# just the file.
+# args = ["+{line}"]
+# args = ["--goto", "{file}:{line}"]   # e.g. for cmd = "code"
 line = 3
 
 [linter]
@@ -33,6 +39,11 @@ fallback_path = "~/.local/share/nvim/mason/bin/markdownlint-cli2"
 # Other strftime specifiers work too, but not padding flags such as %-d.
 # Anything else in a pattern is literal text and is kept as written. An
 # unknown specifier is an error when the config loads.
+#
+# dir and file together must contain the year, month and day, so an entry's
+# date can be read back from its path. The file name must not end in a digit
+# before its extension: `today -n` names extra same-day entries 28-sun2.md,
+# 28-sun3.md, and so on.
 [format]
 dir    = "%Y/%m-%b"               # -> 2026/06-jun   (directory under journal_dir)
 file   = "%d-%a.md"               # -> 28-sun.md     (entry filename)

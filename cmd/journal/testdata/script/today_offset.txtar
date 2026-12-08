@@ -18,9 +18,6 @@ stderr '^error: unexpected argument "garbage"'
 -- config.toml --
 journal_dir = "$WORK/journal"
 
-[editor]
-cmd = "fake-editor"
-
 [linter]
 enabled = false
 -- want-yesterday.md --

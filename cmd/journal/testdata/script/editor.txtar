@@ -1,0 +1,56 @@
+# With no editor configured and none in the environment, journal runs nvim on
+# line 3, exactly as the original script did.
+exec journal today
+cmpenv editor.log want-nvim.log
+rm editor.log
+
+# $EDITOR is used when the config names no editor. An editor not known to
+# take +N gets just the file, after any arguments the variable carries.
+env EDITOR='fake-editor --wait'
+exec journal today
+cmpenv editor.log want-env.log
+rm editor.log
+
+# $VISUAL wins over $EDITOR, and a known editor still gets the line.
+env VISUAL=nvim
+exec journal today
+cmpenv editor.log want-nvim.log
+rm editor.log
+
+# The config wins over both, and explicit args are used as written.
+env JOURNAL_CONFIG=$WORK/explicit.toml
+exec journal today
+cmpenv editor.log want-explicit.log
+rm editor.log
+
+# A variable that cannot be parsed is reported, and nothing is launched.
+env JOURNAL_CONFIG=$WORK/config.toml
+env VISUAL='nvim "oops'
+! exec journal today
+stderr '^error: \$VISUAL: unterminated " quote'
+! exists editor.log
+
+-- config.toml --
+journal_dir = "$WORK/journal"
+
+[linter]
+enabled = false
+-- explicit.toml --
+journal_dir = "$WORK/journal"
+
+[editor]
+cmd  = "fake-editor"
+args = ["--goto", "{file}:{line}"]
+line = 7
+
+[linter]
+enabled = false
+-- want-nvim.log --
++3
+$WORK${/}journal${/}2026${/}06-jun${/}28-sun.md
+-- want-env.log --
+--wait
+$WORK${/}journal${/}2026${/}06-jun${/}28-sun.md
+-- want-explicit.log --
+--goto
+$WORK${/}journal${/}2026${/}06-jun${/}28-sun.md:7

@@ -7,13 +7,12 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"regexp"
+	"sort"
 	"strings"
-	"time"
 
 	"github.com/BurntSushi/toml"
 
-	"github.com/manningc33/journal/internal/datefmt"
+	"github.com/manningc33/journal/internal/entry"
 )
 
 type Config struct {
@@ -25,9 +24,11 @@ type Config struct {
 }
 
 type EditorConfig struct {
+	// Cmd is the editor to run. Empty means $VISUAL, then $EDITOR, then nvim.
 	Cmd string `toml:"cmd"`
 	// Args may contain the {line} and {file} placeholders. If {file} is
-	// absent the file path is appended as the final argument.
+	// absent the file path is appended as the final argument. Nil means the
+	// default for the editor: "+{line}" where that is understood.
 	Args []string `toml:"args"`
 	Line int      `toml:"line"`
 }
@@ -40,22 +41,12 @@ type LinterConfig struct {
 	FallbackPath string `toml:"fallback_path"`
 }
 
-// FormatConfig holds the strftime-style date patterns. These mirror the
-// original scripts' intentional formatting and should round-trip exactly.
-type FormatConfig struct {
-	Dir       string          `toml:"dir"`    // directory under JournalDir, e.g. "%Y/%m-%b"
-	File      string          `toml:"file"`   // filename, e.g. "%d-%a.md"
-	Header    string          `toml:"header"` // first line of a new entry
-	Commit    string          `toml:"commit"` // date prefix of the commit message
-	Transform TransformConfig `toml:"transform"`
-}
+// FormatConfig is the [format] table. It lives in entry, which owns the
+// date<->path layout, and is named here so the schema reads in one place.
+type FormatConfig = entry.Format
 
-// TransformConfig applies text normalisation after date formatting, matching
-// the original scripts' `tr -s ' '` (squeeze) and lowercasing.
-type TransformConfig struct {
-	Lowercase     bool `toml:"lowercase"`
-	SqueezeSpaces bool `toml:"squeeze_spaces"`
-}
+// TransformConfig is the [format.transform] table.
+type TransformConfig = entry.Transform
 
 type CommitConfig struct {
 	// {message} is replaced with the commit message.
@@ -66,24 +57,14 @@ type CommitConfig struct {
 func Defaults() Config {
 	return Config{
 		JournalDir: "~/journal",
-		Editor: EditorConfig{
-			Cmd:  "nvim",
-			Args: []string{"+{line}"},
-			Line: 3,
-		},
+		Editor:     EditorConfig{Line: 3},
 		Linter: LinterConfig{
 			Enabled:      true,
 			Cmd:          "markdownlint-cli2",
 			Args:         []string{"--fix"},
 			FallbackPath: "~/.local/share/nvim/mason/bin/markdownlint-cli2",
 		},
-		Format: FormatConfig{
-			Dir:       "%Y/%m-%b",
-			File:      "%d-%a.md",
-			Header:    "# %B %e, %Y (%A %H:%M)",
-			Commit:    "%Y-%m-%d",
-			Transform: TransformConfig{Lowercase: true, SqueezeSpaces: true},
-		},
+		Format: entry.DefaultFormat(),
 		Commit: CommitConfig{AppendFormat: "\n\n> {message}\n"},
 	}
 }
@@ -98,60 +79,71 @@ func DefaultPath() string {
 
 // Load reads configuration from path, layering it over Defaults. An empty path
 // uses DefaultPath; a missing file is not an error (defaults are used).
+// Every problem is reported here, prefixed with the file and the key.
 func Load(path string) (Config, error) {
 	cfg := Defaults()
 	if path == "" {
 		path = DefaultPath()
 	}
+	fail := func(err error) (Config, error) {
+		return cfg, fmt.Errorf("config %s: %w", path, err)
+	}
 	if _, err := os.Stat(path); err == nil {
-		if _, err := toml.DecodeFile(path, &cfg); err != nil {
-			return cfg, fmt.Errorf("config %s: %w", path, err)
+		md, err := toml.DecodeFile(path, &cfg)
+		if err != nil {
+			return fail(err)
+		}
+		if keys := unknownKeys(md.Undecoded()); len(keys) > 0 {
+			noun := "key"
+			if len(keys) > 1 {
+				noun = "keys"
+			}
+			return fail(fmt.Errorf("unknown %s: %s", noun, strings.Join(keys, ", ")))
 		}
 	} else if !errors.Is(err, os.ErrNotExist) {
-		return cfg, fmt.Errorf("config %s: %w", path, err)
+		return fail(err)
 	}
 
-	if err := cfg.Format.validate(); err != nil {
-		return cfg, fmt.Errorf("config %s: %w", path, err)
+	if err := cfg.validate(); err != nil {
+		return fail(err)
 	}
-
 	cfg.JournalDir = expandPath(cfg.JournalDir)
 	cfg.Linter.FallbackPath = expandPath(cfg.Linter.FallbackPath)
-	if cfg.JournalDir == "" {
-		return cfg, errors.New("journal_dir is not set")
-	}
 	return cfg, nil
 }
 
-func (f FormatConfig) validate() error {
-	for _, p := range []struct{ key, pattern string }{
-		{"format.dir", f.Dir},
-		{"format.file", f.File},
-		{"format.header", f.Header},
-		{"format.commit", f.Commit},
-	} {
-		if err := datefmt.Validate(p.pattern); err != nil {
-			return fmt.Errorf("%s: %w", p.key, err)
+// unknownKeys names the keys the config does not define, sorted. A misspelt
+// table is reported once, not again for each key inside it.
+func unknownKeys(undecoded []toml.Key) []string {
+	seen := map[string]bool{}
+	for _, k := range undecoded {
+		seen[k.String()] = true
+	}
+	var keys []string
+next:
+	for _, k := range undecoded {
+		for i := 1; i < len(k); i++ {
+			if seen[k[:i].String()] {
+				continue next
+			}
 		}
+		keys = append(keys, k.String())
 	}
-	return nil
+	sort.Strings(keys)
+	return keys
 }
 
-// Render does not validate: a bad specifier is rendered verbatim.
-func (f FormatConfig) Render(pattern string, t time.Time) string {
-	return f.Transform.apply(datefmt.Format(pattern, t))
-}
-
-var multiSpace = regexp.MustCompile(` +`)
-
-func (t TransformConfig) apply(s string) string {
-	if t.SqueezeSpaces {
-		s = multiSpace.ReplaceAllString(s, " ")
+// validate keeps to checks that prevent a real failure later.
+func (c Config) validate() error {
+	switch {
+	case strings.TrimSpace(c.JournalDir) == "":
+		return errors.New("journal_dir: must be set")
+	case c.Editor.Line < 1:
+		return fmt.Errorf("editor.line: must be 1 or greater, got %d", c.Editor.Line)
+	case c.Linter.Enabled && strings.TrimSpace(c.Linter.Cmd) == "":
+		return errors.New("linter.cmd: must be set when linter.enabled is true")
 	}
-	if t.Lowercase {
-		s = strings.ToLower(s)
-	}
-	return s
+	return c.Format.Validate()
 }
 
 func expandPath(p string) string {

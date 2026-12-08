@@ -105,7 +105,7 @@ func (a App) today(ctx context.Context, days int, forceNew bool) error {
 	} else if err != nil {
 		return err
 	}
-	return editor.Open(ctx, a.Runner, cfg.Editor, target)
+	return editor.Open(ctx, a.Runner, cfg.Editor, a.getenv, target)
 }
 
 func nextVariant(dir, canonicalBase string) string {

@@ -25,9 +25,6 @@ stdout '^2026-06-28 third$'
 -- config.toml --
 journal_dir = "$WORK/journal"
 
-[editor]
-cmd = "fake-editor"
-
 [linter]
 enabled = true
 cmd = "fake-linter"

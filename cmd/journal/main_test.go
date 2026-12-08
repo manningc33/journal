@@ -23,6 +23,9 @@ func TestMain(m *testing.M) {
 		"journal": func() {
 			os.Exit(realMain(os.Args[1:], os.Stdout, os.Stderr, os.Getenv, scriptClock()))
 		},
+		// nvim is the default editor, so scripts with no [editor] section
+		// exercise the default path; fake-editor is one journal knows nothing about.
+		"nvim":        func() { record("editor") },
 		"fake-editor": func() { record("editor") },
 		"fake-linter": func() { record("linter") },
 	})

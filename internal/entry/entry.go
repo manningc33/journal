@@ -3,12 +3,12 @@ package entry
 
 import (
 	"fmt"
+	"path"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
 
-	"github.com/manningc33/journal/internal/config"
 	"github.com/manningc33/journal/internal/datefmt"
 )
 
@@ -18,22 +18,26 @@ type Entry struct {
 	Path string // absolute path to the entry file
 }
 
-func For(root string, date time.Time, f config.FormatConfig) Entry {
+// For computes the entry location for date under root.
+func For(root string, date time.Time, f Format) Entry {
 	rel := f.Render(f.Dir, date)
 	name := f.Render(f.File, date)
 	dir := filepath.Join(root, filepath.FromSlash(rel))
 	return Entry{Date: date, Dir: dir, Path: filepath.Join(dir, name)}
 }
 
-// Header plus two blank lines: the cursor opens on line 3.
-func (e Entry) NewContents(f config.FormatConfig) string {
+// NewContents returns the initial body for a freshly created entry: the
+// formatted header followed by two blank lines (cursor opens on line 3).
+func (e Entry) NewContents(f Format) string {
 	return f.Render(f.Header, e.Date) + "\n\n\n"
 }
 
-// DateFromPath validates the path by re-deriving it from the parsed date and
-// comparing, since parsing alone accepts a wrong weekday or an impossible date.
-func DateFromPath(root, path string, f config.FormatConfig) (time.Time, error) {
-	abs, err := filepath.Abs(path)
+// DateFromPath derives the entry's date from its path and validates that the
+// path actually conforms to the configured layout. Validation is done by
+// re-deriving the canonical path from the parsed date and comparing, which
+// catches malformed paths regardless of the format in use.
+func DateFromPath(root, file string, f Format) (time.Time, error) {
+	abs, err := filepath.Abs(file)
 	if err != nil {
 		return time.Time{}, err
 	}
@@ -47,15 +51,25 @@ func DateFromPath(root, path string, f config.FormatConfig) (time.Time, error) {
 	}
 	rel = filepath.ToSlash(rel)
 	if strings.HasPrefix(rel, "../") {
-		return time.Time{}, fmt.Errorf("%s is outside the journal directory %s", path, root)
+		return time.Time{}, fmt.Errorf("%s is outside the journal directory %s", file, root)
 	}
 
-	pattern := f.Dir + "/" + f.File
+	date, err := dateFromRel(rel, f)
+	if err != nil {
+		return time.Time{}, fmt.Errorf("%s is not a valid journal entry", abs)
+	}
+	return date, nil
+}
 
-	if date, err := datefmt.Parse(pattern, rel); err == nil {
-		if filepath.Clean(For(absRoot, date, f).Path) == filepath.Clean(abs) {
-			return date, nil
-		}
+// dateFromRel is DateFromPath for a slash-separated path relative to the
+// journal root. It is the single definition of a valid entry path.
+func dateFromRel(rel string, f Format) (time.Time, error) {
+	rel = path.Clean(rel)
+	pattern := f.pathPattern()
+
+	// Canonical entry: the path parses and round-trips exactly.
+	if date, err := datefmt.Parse(pattern, rel); err == nil && path.Clean(f.RelPath(date)) == rel {
+		return date, nil
 	}
 
 	// Variant entry (`today -n`): strip the numeric suffix, parse the canonical
@@ -63,15 +77,14 @@ func DateFromPath(root, path string, f config.FormatConfig) (time.Time, error) {
 	relDir, name := splitLast(rel)
 	if canon := stripTrailingDigits(name); canon != name {
 		if date, err := datefmt.Parse(pattern, relDir+canon); err == nil {
-			want := For(absRoot, date, f)
-			if _, ok := VariantNum(name, filepath.Base(want.Path)); ok &&
-				filepath.Clean(filepath.Dir(want.Path)) == filepath.Clean(filepath.Dir(abs)) {
+			wantDir, wantName := splitLast(path.Clean(f.RelPath(date)))
+			if _, ok := VariantNum(name, wantName); ok && wantDir == relDir {
 				return date, nil
 			}
 		}
 	}
 
-	return time.Time{}, fmt.Errorf("%s is not a valid journal entry", abs)
+	return time.Time{}, fmt.Errorf("%s is not a valid journal entry", rel)
 }
 
 // VariantName inserts n before the extension for n >= 2: "28-sun.md" becomes
@@ -108,7 +121,7 @@ func stripTrailingDigits(name string) string {
 	ext := filepath.Ext(name)
 	stem := name[:len(name)-len(ext)]
 	i := len(stem)
-	for i > 0 && stem[i-1] >= '0' && stem[i-1] <= '9' {
+	for i > 0 && isDigit(stem[i-1]) {
 		i--
 	}
 	return stem[:i] + ext
@@ -126,7 +139,7 @@ func allDigits(s string) bool {
 		return false
 	}
 	for i := 0; i < len(s); i++ {
-		if s[i] < '0' || s[i] > '9' {
+		if !isDigit(s[i]) {
 			return false
 		}
 	}

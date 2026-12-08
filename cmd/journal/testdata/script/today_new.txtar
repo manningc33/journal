@@ -15,9 +15,6 @@ exists journal/2026/06-jun/27-sat.md
 -- config.toml --
 journal_dir = "$WORK/journal"
 
-[editor]
-cmd = "fake-editor"
-
 [linter]
 enabled = false
 -- want-entry.md --

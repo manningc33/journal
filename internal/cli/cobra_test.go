@@ -6,6 +6,7 @@ import (
 	"flag"
 	"os"
 	"path/filepath"
+	"runtime/debug"
 	"strings"
 	"testing"
 
@@ -68,8 +69,8 @@ func TestHelpForms(t *testing.T) {
 
 func TestVersionForms(t *testing.T) {
 	for _, args := range [][]string{{"version"}, {"--version"}} {
-		if got := runOut(t, args...); got != Version+"\n" {
-			t.Errorf("journal %v = %q, want %q", args, got, Version+"\n")
+		if got := runOut(t, args...); got != CurrentVersion()+"\n" {
+			t.Errorf("journal %v = %q, want %q", args, got, CurrentVersion()+"\n")
 		}
 	}
 }
@@ -167,5 +168,38 @@ func TestCompletionScripts(t *testing.T) {
 		if got := runOut(t, "completion", shell); !strings.Contains(got, "journal") {
 			t.Errorf("completion %s produced no script", shell)
 		}
+	}
+}
+
+func TestResolveVersion(t *testing.T) {
+	info := func(version string, settings ...string) func() (*debug.BuildInfo, bool) {
+		bi := &debug.BuildInfo{Main: debug.Module{Version: version}}
+		for i := 0; i < len(settings); i += 2 {
+			bi.Settings = append(bi.Settings, debug.BuildSetting{Key: settings[i], Value: settings[i+1]})
+		}
+		return func() (*debug.BuildInfo, bool) { return bi, true }
+	}
+	const rev = "0123456789abcdef0123456789abcdef01234567"
+	cases := []struct {
+		name    string
+		ldflags string
+		read    func() (*debug.BuildInfo, bool)
+		want    string
+	}{
+		{"ldflags win", "v1.2.3", info("v9.9.9"), "v1.2.3"},
+		{"go install pkg@v0.1.0", "", info("v0.1.0"), "v0.1.0"},
+		{"module version beats vcs", "", info("v0.1.0", "vcs.revision", rev), "v0.1.0"},
+		{"local build uses the short revision", "", info("(devel)", "vcs.revision", rev, "vcs.modified", "false"), "0123456789ab"},
+		{"local build with changes is dirty", "", info("", "vcs.revision", rev, "vcs.modified", "true"), "0123456789ab-dirty"},
+		{"short revisions are kept whole", "", info("(devel)", "vcs.revision", "abc123"), "abc123"},
+		{"no version and no vcs", "", info("(devel)"), "dev"},
+		{"no build info", "", func() (*debug.BuildInfo, bool) { return nil, false }, "dev"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := resolveVersion(tc.ldflags, tc.read); got != tc.want {
+				t.Errorf("got %q, want %q", got, tc.want)
+			}
+		})
 	}
 }

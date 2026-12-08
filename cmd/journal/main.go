@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/signal"
 	"time"
 
 	"github.com/manningc33/journal/internal/cli"
@@ -20,7 +19,7 @@ func main() {
 // realMain takes everything it reads from the process as a parameter so tests
 // can drive it.
 func realMain(args []string, stdout, stderr io.Writer, getenv func(string) string, now func() time.Time) int {
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	ctx, stop := run.SignalContext(context.Background())
 	defer stop()
 
 	app := cli.App{
@@ -29,6 +28,7 @@ func realMain(args []string, stdout, stderr io.Writer, getenv func(string) strin
 		Runner:     run.OS{},
 		ConfigPath: getenv("JOURNAL_CONFIG"),
 		Now:        now,
+		Getenv:     getenv,
 	}
 	if err := app.Run(ctx, args); err != nil {
 		fmt.Fprintln(stderr, "error:", err)

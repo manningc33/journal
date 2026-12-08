@@ -39,31 +39,37 @@ All logic lives in small, single-purpose packages:
 
 - `internal/datefmt` - strftime formatting and parsing, a thin wrapper over `github.com/itchyny/timefmt-go`. Do not hand-roll date code here.
   **One pattern (e.g. `%Y/%m-%b`) serves both formatting and parsing**, which is what makes the date↔path round trip possible.
-  `Format(pattern, t)` never fails (unknown specifiers render verbatim), so patterns are checked once with `Validate`, in `config.Load`.
+  `Format(pattern, t)` never fails (unknown specifiers render verbatim), so patterns are checked once with `Validate`, at config load.
   `Parse` is deliberately tolerant of the config transforms (case, space runs, `%e` padding) and does not reject impossible dates or a wrong weekday; exactness comes from the round trip in `entry`.
-- `internal/config` - loads TOML over `Defaults()` (which encodes the original
-  scripts' behavior); a missing file is not an error. `FormatConfig.Render`
-  applies the strftime format plus the lowercase/squeeze transforms.
-- `internal/entry` - pure date↔path mapping. `DateFromPath` validates a path by
-  **re-deriving the canonical path from the parsed date and comparing** - this
-  is the layout check (`datefmt.Parse` is lenient about case, spaces and impossible dates, so
-  don't rely on it alone; see the round-trip instead).
+- `internal/entry` - pure date↔path mapping, and the owner of the `[format]` settings (`entry.Format`, aliased as `config.FormatConfig`).
+  `Format.Render` applies the strftime format plus the lowercase/squeeze transforms.
+  `DateFromPath` validates a path by **re-deriving the canonical path from the parsed date and comparing** - this is the layout check (`datefmt.Parse` is lenient about case, spaces and impossible dates, so don't rely on it alone; see the round-trip instead).
+  `Format.Validate` runs that same check over sample dates, so a format that loads is one every date round-trips through.
+- `internal/config` - loads TOML over `Defaults()` (which encodes the original scripts' behavior); a missing file is not an error.
+  **All config validation happens in `config.Load`**: unknown keys, the sanity checks in `Config.validate`, and `entry.Format.Validate`.
+  Errors read `config <path>: <key>: <problem>`.
+  `config` imports `entry`, never the other way round.
 - `internal/editor`, `internal/linter`, `internal/vcs` - the three side effects.
+  `editor.Command` picks the editor: `[editor] cmd`, then `$VISUAL`, then `$EDITOR`, then `nvim`.
+  With `[editor] args` unset, only editors in its `plusLine` list get `+{line}`.
 - `internal/run` - `Runner` interface wrapping `os/exec`. `run.Fake` (non-test
   file, so it's shared) records calls; this is how the side-effecting packages
   and `cli` are tested without spawning processes.
+  `run.SignalContext` cancels on Ctrl-C, except while `OS.Interactive` (the editor) is running.
 
 ## Testing
 
 - **Unit tests** sit next to the code and never spawn real tools: side effects go through `run.Fake`.
   `Fake.Handler` scripts the result of each call (for example git add succeeds, git commit fails), and `Fake.Find` picks out recorded calls.
+- **The environment** is `App.Getenv` (nil means empty), passed down from `main`.
+  Read variables through it, not `os.Getenv`.
 - **The clock** is `App.Now`.
   Tests fix it (`testNow` in `internal/cli/cli_test.go` is the parity example, 2026-06-28 16:43), so no test may call `time.Now` to work out an expected path.
 - **End-to-end scripts** live in `cmd/journal/testdata/script/*.txtar` and run the real CLI against real git through testscript.
   To cover a new behavior, add a `.txtar` file there: commands at the top, input and expected files below.
   Run one with `go test ./cmd/journal -run 'TestScripts/<file name without .txtar>'`.
 - In a script, `journal` is the real CLI with its clock read from `JOURNAL_TEST_NOW` (RFC 3339, defaults to the parity example).
-  `fake-editor` and `fake-linter` record their arguments to `$WORK/editor.log` and `$WORK/linter.log`.
+  `nvim` (the default editor, faked), `fake-editor` and `fake-linter` record their arguments to `$WORK/editor.log` and `$WORK/linter.log`.
   Write expected paths with `${/}` and compare with `cmpenv`, because CI also runs on Windows.
 - CI runs the tests on Linux, macOS and Windows.
   Build paths with `filepath.Join`, and write paths into TOML test configs as literal strings (single quotes).

@@ -50,7 +50,23 @@ strftime-style date formats and the editor/linter commands.
 In a date format, only `%` specifiers are replaced.
 Any other text, digits and words like "Monday" included, is kept as written.
 
+The config is checked when it loads.
+A misspelt key, or a path format that could not be mapped back to a date, is an error that names the file and the setting.
+
 Set `JOURNAL_CONFIG` to point at a config file in a non-standard location.
+
+### Editor
+
+The editor is the first of these that is set:
+
+1. `[editor] cmd` in the config
+2. `$VISUAL`
+3. `$EDITOR`
+4. `nvim`
+
+`$VISUAL` and `$EDITOR` may include arguments, such as `code --wait`.
+Editors that understand `+N` (vim, nvim, nano, emacs, helix, micro, kakoune and a few more) open with the cursor on line 3.
+Any other editor is given just the file; set `[editor] args` to tell it how to open at a line.
 
 ## Development
 
