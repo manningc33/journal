@@ -21,7 +21,6 @@ type App struct {
 	ConfigPath string // empty uses config.DefaultPath
 }
 
-// Run parses args and executes the matching subcommand.
 func (a App) Run(ctx context.Context, args []string) error {
 	root := NewRootCmd(a)
 	if args == nil {
@@ -31,7 +30,6 @@ func (a App) Run(ctx context.Context, args []string) error {
 	return root.ExecuteContext(ctx)
 }
 
-// NewRootCmd builds the `journal` command tree around the App's dependencies.
 func NewRootCmd(a App) *cobra.Command {
 	root := &cobra.Command{
 		Use:   "journal",

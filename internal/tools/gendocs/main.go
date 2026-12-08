@@ -1,5 +1,5 @@
-// Command gendocs writes the CLI reference (markdown) and man pages from the
-// cobra command tree. Run it through `make docs`.
+// Command gendocs writes the CLI reference and man pages from the cobra command
+// tree. Run it through `make docs`.
 package main
 
 import (
@@ -25,8 +25,6 @@ func main() {
 	}
 }
 
-// generate writes each format whose directory is non-empty, replacing the
-// files an earlier run generated there.
 func generate(mdDir, manDir string) error {
 	if mdDir != "" {
 		if err := reset(mdDir, ".md"); err != nil {
@@ -48,8 +46,8 @@ func generate(mdDir, manDir string) error {
 	return nil
 }
 
-// root returns the command tree with cobra's lazily added commands in place
-// and the "auto generated on <date>" footer off, so output is deterministic.
+// Lazily added commands are forced in and the date footer is off, so the
+// output is deterministic.
 func root() *cobra.Command {
 	r := cli.NewRootCmd(cli.App{})
 	r.InitDefaultHelpCmd()
@@ -65,8 +63,7 @@ func disableAutoGenTag(c *cobra.Command) {
 	}
 }
 
-// reset clears the files a previous run generated, leaving anything else in
-// dir alone.
+// reset removes only the files a previous run generated.
 func reset(dir, ext string) error {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err

@@ -47,8 +47,6 @@ any ` + "`today -n`" + ` variants) are staged in the commit.`,
 	return cmd
 }
 
-// commit appends a message to an existing entry, lints it and records a git
-// commit whose date is derived from the entry's path.
 func (a App) commit(ctx context.Context, file, message string) error {
 	message = strings.TrimSpace(message)
 	if message == "" {
@@ -95,8 +93,6 @@ func (a App) commit(ctx context.Context, file, message string) error {
 	return nil
 }
 
-// dayFiles returns all existing entries for a day (canonical + numeric
-// variants) under dir, ordered by variant number.
 func dayFiles(dir, canonicalBase string) ([]string, error) {
 	ents, err := os.ReadDir(dir)
 	if err != nil {

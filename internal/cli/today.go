@@ -30,8 +30,7 @@ func newTodayCmd(a App) *cobra.Command {
 		Example: `  journal today        open today's entry
   journal today -1     open yesterday's entry
   journal today -n     add another entry for today`,
-		// -N is not a flag pflag can express, so the args are parsed by hand
-		// in RunE: offsets are pulled out first, the rest goes through pflag.
+		// -N is not a flag pflag can express, so offsets are pulled out before pflag runs.
 		DisableFlagParsing:    true,
 		DisableFlagsInUseLine: true,
 		ValidArgsFunction: func(_ *cobra.Command, _ []string, toComplete string) ([]string, cobra.ShellCompDirective) {
@@ -61,7 +60,7 @@ func newTodayCmd(a App) *cobra.Command {
 	return cmd
 }
 
-// splitOffset pulls `-N` day offsets out of args. The last offset wins.
+// The last offset wins.
 func splitOffset(args []string) (days int, rest []string, err error) {
 	for _, arg := range args {
 		m := offsetRe.FindStringSubmatch(arg)
@@ -76,16 +75,14 @@ func splitOffset(args []string) (days int, rest []string, err error) {
 	return days, rest, nil
 }
 
-// parseFlags runs cobra's normal flag parsing for a command that sets
-// DisableFlagParsing, so inherited flags and --help behave as usual.
+// parseFlags runs normal flag parsing (inherited flags, --help) for a command
+// that sets DisableFlagParsing.
 func parseFlags(cmd *cobra.Command, args []string) error {
 	cmd.DisableFlagParsing = false
 	defer func() { cmd.DisableFlagParsing = true }()
 	return cmd.ParseFlags(args)
 }
 
-// today opens (creating if needed) the entry for today, or the one from days
-// ago. forceNew creates an additional same-day entry instead.
 func (a App) today(ctx context.Context, days int, forceNew bool) error {
 	cfg, err := a.config()
 	if err != nil {
@@ -112,8 +109,6 @@ func (a App) today(ctx context.Context, days int, forceNew bool) error {
 	return editor.Open(ctx, a.Runner, cfg.Editor, target)
 }
 
-// nextVariant returns the first same-day entry path that does not yet exist,
-// starting at the canonical name then 28-sun2.md, 28-sun3.md, ...
 func nextVariant(dir, canonicalBase string) string {
 	for n := 1; ; n++ {
 		p := filepath.Join(dir, entry.VariantName(canonicalBase, n))

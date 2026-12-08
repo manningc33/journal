@@ -15,7 +15,6 @@ import (
 
 var update = flag.Bool("update", false, "rewrite golden files")
 
-// runOut runs the app and returns what it wrote to Out.
 func runOut(t *testing.T, args ...string) string {
 	t.Helper()
 	app, _, _ := newApp(t)
@@ -137,7 +136,6 @@ func TestCommitMessageKeepsDashWords(t *testing.T) {
 	}
 }
 
-// complete asks cobra's hidden completion entry point what it would suggest.
 func complete(t *testing.T, args ...string) string {
 	t.Helper()
 	app := App{Runner: &run.Fake{}}

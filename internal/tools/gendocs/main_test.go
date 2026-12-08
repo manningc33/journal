@@ -6,10 +6,8 @@ import (
 	"testing"
 )
 
-// committedDocs is the markdown reference checked into the repo.
 const committedDocs = "../../../docs/cli"
 
-// TestDocsUpToDate fails when docs/cli no longer matches the command tree.
 func TestDocsUpToDate(t *testing.T) {
 	fresh := t.TempDir()
 	if err := generate(fresh, ""); err != nil {
