@@ -45,3 +45,8 @@ changelog:
   filters:
     exclude:
       - "^Merge pull request"
+
+release:
+  # A tag like v1.0.0-rc1 is published as a prerelease, which `journal update`
+  # and releases/latest skip.
+  prerelease: auto
