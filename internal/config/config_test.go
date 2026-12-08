@@ -258,8 +258,7 @@ func TestExampleConfigLoads(t *testing.T) {
 	}
 }
 
-// Every value in the example is the built-in default, so init's starter
-// config changes nothing until it is edited.
+// init's starter config must change nothing until it is edited.
 func TestExampleMatchesDefaults(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.toml")
 	if err := os.WriteFile(path, []byte(Example()), 0o644); err != nil {
@@ -294,8 +293,7 @@ func TestExampleWithDir(t *testing.T) {
 	}
 }
 
-// TOML output must load back to the same config, including the difference
-// between unset editor args and an empty list.
+// Unset editor args and an empty list must stay distinct.
 func TestTOMLRoundTrips(t *testing.T) {
 	noEnv := func(string) string { return "" }
 	custom := Defaults()
@@ -332,7 +330,6 @@ func TestTOMLRoundTrips(t *testing.T) {
 	}
 }
 
-// Paths come out with the platform's separators however they were written.
 func TestLoadCleansPaths(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.toml")
 	body := "journal_dir = \"/srv//notes/./journal/\"\n[linter]\nfallback_path = \"/opt/bin/../lint\"\n"

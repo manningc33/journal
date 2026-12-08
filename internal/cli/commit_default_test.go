@@ -12,8 +12,7 @@ import (
 	"github.com/manningc33/journal/internal/run"
 )
 
-// gitStatus makes the fake report the named entries (by base name) as having
-// uncommitted changes, on top of newApp's defaults.
+// gitStatus reports the named entries (by base name) as having uncommitted changes.
 func gitStatus(fake *run.Fake, changed ...string) {
 	next := fake.Handler
 	fake.Handler = func(c run.Call) ([]byte, error) {
@@ -29,7 +28,6 @@ func gitStatus(fake *run.Fake, changed ...string) {
 	}
 }
 
-// editorWrites makes the fake editor save body into the file it is opened on.
 func editorWrites(t *testing.T, fake *run.Fake, body string) {
 	t.Helper()
 	next := fake.Handler
@@ -163,8 +161,6 @@ func TestCommitDefaultNeedsARepo(t *testing.T) {
 	}
 }
 
-// The first argument is the file only if it exists; a missing path-like word
-// is an error, and anything else is message text.
 func TestCommitFileOrMessageRule(t *testing.T) {
 	app, dir, fake := newApp(t)
 	today := writeEntry(t, dir, "28-sun.md")
@@ -297,8 +293,6 @@ func TestCommitEditorFailureAborts(t *testing.T) {
 	}
 }
 
-// The entry is checked before the editor opens, so nobody writes a message
-// for an entry that cannot be committed.
 func TestCommitChecksBeforeAskingForMessage(t *testing.T) {
 	app, dir, fake := newApp(t)
 	bad := filepath.Join(dir, "notanentry.md")
@@ -315,7 +309,6 @@ func TestCommitChecksBeforeAskingForMessage(t *testing.T) {
 	}
 }
 
-// A failure after an editor-written message restores the entry like any other.
 func TestCommitFromEditorRestoresOnFailure(t *testing.T) {
 	app, dir, fake := newApp(t)
 	file := writeEntry(t, dir, "28-sun.md")

@@ -45,7 +45,7 @@ journal directory comes from the config, or is ~/journal by default.`,
 	}
 }
 
-// init sets up whatever is missing. dir is "" when the user named none.
+// dir is "" when the user named none.
 func (a App) init(ctx context.Context, dir string) error {
 	cfgPath := a.configPath()
 	haveConfig, err := exists(cfgPath)
@@ -58,7 +58,6 @@ func (a App) init(ctx context.Context, dir string) error {
 		}
 	}
 
-	// Loads the file, or the defaults when there is none.
 	cfg, err := a.config()
 	if err != nil {
 		return err
@@ -89,7 +88,6 @@ func (a App) init(ctx context.Context, dir string) error {
 	case created:
 		a.done("initialized a git repository in %s", journalDir)
 	case parent != "":
-		// Left alone on purpose, but said out loud: commits land in that repo.
 		fmt.Fprintf(a.Out, "! %s is inside the git repository at %s, so entries will be committed there; run `git init` in the journal directory if it should have its own\n", journalDir, parent)
 	default:
 		a.skipped("%s is already a git repository", journalDir)
@@ -112,8 +110,7 @@ func (a App) init(ctx context.Context, dir string) error {
 	return nil
 }
 
-// parentRepo returns the root of the work tree holding dir when that root is
-// some directory above dir, and "" when dir is the root or git cannot say.
+// parentRepo is "" when dir is the work tree root or git cannot say.
 func (a App) parentRepo(ctx context.Context, dir string) string {
 	repo, err := vcs.Open(ctx, a.Runner, dir)
 	if err != nil {
@@ -142,7 +139,6 @@ func exists(path string) (bool, error) {
 	return err == nil, err
 }
 
-// samePath compares two directories, seeing through symlinks where it can.
 func samePath(a, b string) bool {
 	clean := func(p string) string {
 		if abs, err := filepath.Abs(p); err == nil {
@@ -156,8 +152,7 @@ func samePath(a, b string) bool {
 	return clean(a) == clean(b)
 }
 
-// writeNewFile creates path with body, making parent directories, and fails
-// rather than overwrite an existing file.
+// writeNewFile never overwrites an existing file.
 func writeNewFile(path, body string) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err

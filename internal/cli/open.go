@@ -18,7 +18,6 @@ import (
 
 const newFlagUsage = "create an additional new entry for the day (28-sun2.md, 28-sun3.md, ...)"
 
-// dateForms is the list of accepted <date> arguments, for help and errors.
 const dateForms = "today, yesterday, tomorrow, YYYY-MM-DD, or -N for N days ago"
 
 var dateKeywords = []string{
@@ -82,8 +81,7 @@ func newOpenCmd(a App) *cobra.Command {
 	return cmd
 }
 
-// parseDate resolves a <date> argument against now. The result keeps now's
-// time of day and zone, which is what a new entry's header shows.
+// The result keeps now's time of day and zone, which a new entry's header shows.
 func parseDate(arg string, now time.Time) (time.Time, error) {
 	switch strings.ToLower(arg) {
 	case "today":
@@ -107,8 +105,6 @@ func parseDate(arg string, now time.Time) (time.Time, error) {
 	return time.Date(d.Year(), d.Month(), d.Day(), now.Hour(), now.Minute(), now.Second(), now.Nanosecond(), now.Location()), nil
 }
 
-// openEntry opens (creating if needed) the entry for date. forceNew creates
-// an additional same-day entry instead.
 func (a App) openEntry(ctx context.Context, date time.Time, forceNew bool) error {
 	cfg, err := a.config()
 	if err != nil {
@@ -134,8 +130,6 @@ func (a App) openEntry(ctx context.Context, date time.Time, forceNew bool) error
 	return editor.Open(ctx, a.Runner, cfg.Editor, a.getenv, target)
 }
 
-// nextVariant returns the first same-day entry path that does not yet exist,
-// starting at the canonical name then 28-sun2.md, 28-sun3.md, ...
 func nextVariant(dir, canonicalBase string) string {
 	for n := 1; ; n++ {
 		p := filepath.Join(dir, entry.VariantName(canonicalBase, n))
@@ -145,8 +139,7 @@ func nextVariant(dir, canonicalBase string) string {
 	}
 }
 
-// dayEntries lists the existing entries for the day whose canonical entry is
-// canonicalBase in dir, ordered by variant number. A missing dir is no entries.
+// Ordered by variant number. A missing dir is no entries.
 func dayEntries(dir, canonicalBase string) (paths []string, nums []int, err error) {
 	ents, err := os.ReadDir(dir)
 	if errors.Is(err, os.ErrNotExist) {

@@ -42,8 +42,6 @@ func TestOpenDateForms(t *testing.T) {
 	}
 }
 
-// The header of an entry for another day uses that day's date and the
-// current time, exactly as `today -N` does.
 func TestOpenMatchesTodayOffset(t *testing.T) {
 	read := func(args ...string) string {
 		app, dir, _ := newApp(t)

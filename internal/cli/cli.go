@@ -78,7 +78,6 @@ Opens dated markdown entries in your editor and records them as git commits.`,
 	return root
 }
 
-// configPath is the config file in use, whether or not it exists.
 func (a App) configPath() string {
 	if a.ConfigPath != "" {
 		return filepath.Clean(a.ConfigPath)

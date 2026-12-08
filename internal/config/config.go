@@ -26,11 +26,10 @@ type Config struct {
 }
 
 type EditorConfig struct {
-	// Cmd is the editor to run. Empty means $VISUAL, then $EDITOR, then nvim.
+	// Empty means $VISUAL, then $EDITOR, then nvim.
 	Cmd string `toml:"cmd,omitempty"`
-	// Args may contain the {line} and {file} placeholders. If {file} is
-	// absent the file path is appended as the final argument. Nil means the
-	// default for the editor: "+{line}" where that is understood.
+	// {line} and {file} are placeholders; the file is appended if {file} is absent.
+	// Nil means "+{line}" for editors that understand it.
 	Args []string `toml:"args"`
 	Line int      `toml:"line"`
 }
@@ -81,16 +80,13 @@ func Defaults() Config {
 //go:embed config.example.toml
 var example string
 
-// Example returns the commented starter config. Every value in it is the
-// built-in default.
+// Example is the commented starter config. Every value in it is the built-in default.
 func Example() string { return example }
 
-// ExampleWithDir is Example with journal_dir set to dir.
 func ExampleWithDir(dir string) string {
 	return strings.Replace(example, `journal_dir = "~/journal"`, tomlLine("journal_dir", dir), 1)
 }
 
-// DefaultPath returns the XDG-aware config location.
 func DefaultPath(getenv func(string) string) string {
 	dir := getenv("XDG_CONFIG_HOME")
 	if dir == "" {
@@ -99,9 +95,7 @@ func DefaultPath(getenv func(string) string) string {
 	return filepath.Join(dir, "journal", "config.toml")
 }
 
-// Load reads configuration from path, layering it over Defaults. A missing
-// file is not an error (defaults are used). getenv expands ~ and $VARS in
-// paths. Every problem is reported here, prefixed with the file and the key.
+// A missing file is not an error: the defaults are used.
 func Load(path string, getenv func(string) string) (Config, error) {
 	cfg := Defaults()
 	fail := func(err error) (Config, error) {
@@ -170,8 +164,7 @@ func (c Config) validate() error {
 	return c.Format.Validate()
 }
 
-// cleanPath gives a path the platform's separators ("C:/a/b" and "C:\\a\\b"
-// are the same on Windows), so paths print and compare consistently.
+// cleanPath normalises separators, so paths print and compare consistently on Windows.
 func cleanPath(p string) string {
 	if strings.TrimSpace(p) == "" {
 		return p
@@ -179,7 +172,6 @@ func cleanPath(p string) string {
 	return filepath.Clean(p)
 }
 
-// expandPath resolves a leading ~ and any $ENV references.
 func expandPath(p string, getenv func(string) string) string {
 	if p == "" {
 		return p
@@ -194,8 +186,6 @@ func expandPath(p string, getenv func(string) string) string {
 	return p
 }
 
-// home is the user's home directory, read from the same variables
-// os.UserHomeDir uses, with that function as the fallback.
 func home(getenv func(string) string) string {
 	key := "HOME"
 	if runtime.GOOS == "windows" {

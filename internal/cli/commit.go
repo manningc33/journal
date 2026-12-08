@@ -59,8 +59,7 @@ run again.`,
 	return cmd
 }
 
-// splitCommitArgs decides whether the first argument is the entry file.
-// file is "" when it is not, meaning today's entry.
+// file is "" when the first argument is not a file, meaning today's entry.
 func splitCommitArgs(args []string) (file string, message []string, err error) {
 	if len(args) == 0 {
 		return "", nil, nil
@@ -83,12 +82,8 @@ func looksLikePath(s string) bool {
 	return strings.ContainsAny(s, `/`+string(filepath.Separator)) || strings.EqualFold(filepath.Ext(s), ".md")
 }
 
-// commit appends a message to one existing entry, lints it and records a git
-// commit of that file alone, dated from the entry's path. If anything fails
-// after the append, the file is put back so the command can simply be rerun.
-//
-// args is [file] [message...]; see splitCommitArgs. No file means today's
-// entry, and no message words means the message comes from the editor.
+// The entry is changed only after every cheap check passes, and is put back if
+// anything fails afterwards, so the command can be rerun.
 func (a App) commit(ctx context.Context, args []string) error {
 	cfg, err := a.config()
 	if err != nil {
@@ -102,7 +97,6 @@ func (a App) commit(ctx context.Context, args []string) error {
 	if len(words) > 0 && message == "" {
 		return errors.New("commit message is empty")
 	}
-	// Everything that can fail cheaply happens before the file is touched.
 	var repo *vcs.Repo
 	if file == "" {
 		if repo, err = vcs.Open(ctx, a.Runner, cfg.JournalDir); err != nil {
@@ -141,8 +135,7 @@ func (a App) commit(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	// The message is read last of the checks, so nobody writes one only to
-	// be told the entry cannot be committed.
+	// Asked for last, so nobody writes a message for an entry that cannot be committed.
 	if len(words) == 0 {
 		if message, err = a.editMessage(ctx, cfg, rel); err != nil {
 			return err
@@ -176,8 +169,7 @@ func (a App) commit(ctx context.Context, args []string) error {
 	return nil
 }
 
-// todaysEntry picks the entry `commit` uses when no file is named: today's
-// only entry, or the one of several that has uncommitted changes.
+// With several entries today, the one with uncommitted changes is used.
 func (a App) todaysEntry(ctx context.Context, cfg config.Config, repo *vcs.Repo) (string, error) {
 	canonical := entry.For(cfg.JournalDir, a.now(), cfg.Format)
 	entries, _, err := dayEntries(canonical.Dir, filepath.Base(canonical.Path))
@@ -216,14 +208,12 @@ func (a App) todaysEntry(ctx context.Context, cfg config.Config, repo *vcs.Repo)
 		len(changed), strings.Join(changed, "\n  "))
 }
 
-// messageTemplate is what the editor shows when asking for a commit message.
 const messageTemplate = `
 # Commit message for %s.
 # Lines starting with '#' are ignored, and the rest is joined into one line.
 # Leave the message empty to cancel.
 `
 
-// editMessage asks for the commit message in the editor, git-style.
 func (a App) editMessage(ctx context.Context, cfg config.Config, rel string) (string, error) {
 	f, err := os.CreateTemp("", "journal-commit-*.txt")
 	if err != nil {
@@ -253,7 +243,6 @@ func (a App) editMessage(ctx context.Context, cfg config.Config, rel string) (st
 	return message, nil
 }
 
-// cleanMessage drops comment lines and joins what is left into one line.
 func cleanMessage(body string) string {
 	var parts []string
 	for _, line := range strings.Split(body, "\n") {
@@ -266,8 +255,6 @@ func cleanMessage(body string) string {
 	return strings.Join(parts, " ")
 }
 
-// variantTag returns the "[n] " or "[n/total] " commit message tag for the
-// entry named base, or "" when the preset is off or the day has one entry.
 // total is the highest variant number present, so gaps cannot give [3/2].
 func variantTag(preset, dir, canonicalBase, base string) (string, error) {
 	if preset != config.VariantTagIndex && preset != config.VariantTagFraction {

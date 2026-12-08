@@ -79,8 +79,7 @@ func (a App) configEdit(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	// A config that does not load must still be editable, so the editor
-	// settings fall back to the defaults.
+	// A config that does not load must still be editable.
 	cfg, loadErr := a.config()
 	if loadErr != nil {
 		cfg = config.Defaults()

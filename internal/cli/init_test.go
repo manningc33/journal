@@ -15,8 +15,7 @@ import (
 	"github.com/manningc33/journal/internal/run"
 )
 
-// freshApp is an App with no config file and no journal dir yet. Its fake
-// git reports "not a repository" until `git init` has run.
+// The fake git reports "not a repository" until `git init` has run.
 func freshApp(t *testing.T) (app App, cfgPath string, out *bytes.Buffer, fake *run.Fake) {
 	t.Helper()
 	cfgPath = filepath.Join(t.TempDir(), "conf", "journal", "config.toml")

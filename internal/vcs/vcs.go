@@ -30,8 +30,7 @@ func Open(ctx context.Context, r run.Runner, dir string) (*Repo, error) {
 	return g, nil
 }
 
-// Init makes dir a git repository unless it is already inside a work tree.
-// created reports whether `git init` ran.
+// Init does nothing when dir is already inside a work tree.
 func Init(ctx context.Context, r run.Runner, dir string) (created bool, err error) {
 	if _, err := r.LookPath("git"); err != nil {
 		return false, fmt.Errorf("git not found on PATH: %w", err)
@@ -46,7 +45,7 @@ func Init(ctx context.Context, r run.Runner, dir string) (created bool, err erro
 	return true, nil
 }
 
-// Root is the top directory of the work tree, or "" if git cannot say.
+// Root is "" if git cannot say.
 func (g *Repo) Root(ctx context.Context) string {
 	out, err := g.git(ctx, "rev-parse", "--show-toplevel")
 	if err != nil {
@@ -55,8 +54,7 @@ func (g *Repo) Root(ctx context.Context) string {
 	return filepath.FromSlash(strings.TrimSpace(string(out)))
 }
 
-// Identity reports whether git knows who the committer is. dir may be "" to
-// ask outside any repository. Without an identity every commit fails.
+// dir may be "" to ask outside any repository.
 func Identity(ctx context.Context, r run.Runner, dir string) error {
 	args := []string{"var", "GIT_COMMITTER_IDENT"}
 	if dir != "" {
@@ -66,8 +64,7 @@ func Identity(ctx context.Context, r run.Runner, dir string) error {
 	return err
 }
 
-// Changed reports whether path, given relative to the repo's directory, has
-// uncommitted changes: it is untracked, modified or staged.
+// Changed covers untracked, modified and staged.
 func (g *Repo) Changed(ctx context.Context, path string) (bool, error) {
 	out, err := g.git(ctx, "status", "--porcelain", "--untracked-files=all", "--", path)
 	if err != nil {
@@ -76,14 +73,9 @@ func (g *Repo) Changed(ctx context.Context, path string) (bool, error) {
 	return len(strings.TrimSpace(string(out))) > 0, nil
 }
 
-// CommitFile commits path, given relative to the repo's directory, and
-// nothing else: whatever else is staged or modified stays as it was. The
-// commit holds the file as it is on disk, including for an untracked or
-// partially staged file.
-//
-// committed reports whether a commit was recorded. It can be true alongside
-// an error when git failed only after writing the commit. When it is false
-// the index is left as it was before the call.
+// CommitFile commits path as it is on disk and nothing else: whatever else is
+// staged or modified stays as it was. committed can be true alongside an error
+// when git failed only after writing the commit.
 func (g *Repo) CommitFile(ctx context.Context, message, path string) (committed bool, err error) {
 	// Cleanup and the checks after a failure must run even once ctx is cancelled.
 	bg := context.WithoutCancel(ctx)

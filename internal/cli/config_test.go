@@ -44,7 +44,6 @@ func TestConfigPath(t *testing.T) {
 	}
 }
 
-// show prints TOML that loads back to the config in effect.
 func TestConfigShowRoundTrips(t *testing.T) {
 	for name, body := range map[string]string{
 		"defaults": "",

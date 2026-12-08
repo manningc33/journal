@@ -201,7 +201,6 @@ func TestResolveSource(t *testing.T) {
 	}
 }
 
-// A file that is not an entry opens with no cursor line.
 func TestPlainCommand(t *testing.T) {
 	noEnv := func(string) string { return "" }
 	cases := []struct {

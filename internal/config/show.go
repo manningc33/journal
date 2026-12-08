@@ -6,8 +6,7 @@ import (
 	"github.com/BurntSushi/toml"
 )
 
-// TOML renders the config as a TOML document that loads back to the same
-// config. Unset editor settings are left out.
+// TOML renders a document that loads back to the same config.
 func (c Config) TOML() string {
 	var b strings.Builder
 	enc := toml.NewEncoder(&b)
@@ -17,7 +16,6 @@ func (c Config) TOML() string {
 	return b.String()
 }
 
-// tomlLine renders one `key = "value"` line, without the newline.
 func tomlLine(key, value string) string {
 	var b strings.Builder
 	_ = toml.NewEncoder(&b).Encode(map[string]string{key: value})

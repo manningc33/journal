@@ -31,8 +31,7 @@ func Lint(ctx context.Context, w io.Writer, r run.Runner, cfg config.LinterConfi
 	return nil
 }
 
-// Find locates the linter binary: first on PATH, then the configured
-// fallback. fallback reports which of the two it was.
+// Find looks on PATH, then at the configured fallback path.
 func Find(r run.Runner, cfg config.LinterConfig) (path string, fallback, ok bool) {
 	if path, err := r.LookPath(cfg.Cmd); err == nil {
 		return path, false, true

@@ -33,7 +33,6 @@ Exits non-zero if any check shows ✗.`,
 	}
 }
 
-// report prints check lines and counts the failures.
 type report struct {
 	a      App
 	failed int
@@ -60,7 +59,6 @@ func (a App) doctor(ctx context.Context) error {
 	haveConfig, statErr := exists(cfgPath)
 	switch {
 	case cfgErr != nil:
-		// The error already names the file.
 		r.fail("config", "%v", cfgErr)
 	case statErr == nil && !haveConfig:
 		r.ok("config", "%s not found, using the defaults", cfgPath)
@@ -93,7 +91,6 @@ func (a App) doctor(ctx context.Context) error {
 	}
 
 	if cfgErr != nil {
-		// These all read the config, so there is nothing sound to check.
 		for _, name := range []string{"journal dir", "git repository", "editor", "linter"} {
 			r.warn(name, "not checked, the config does not load")
 		}
