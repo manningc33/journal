@@ -17,9 +17,8 @@ func main() {
 	os.Exit(realMain(os.Args[1:], os.Stdout, os.Stderr, os.Getenv, nil))
 }
 
-// realMain runs the CLI and returns the process exit code. Everything it
-// reads from the process is a parameter so tests can drive it; a nil now
-// means the real clock.
+// realMain takes everything it reads from the process as a parameter so tests
+// can drive it.
 func realMain(args []string, stdout, stderr io.Writer, getenv func(string) string, now func() time.Time) int {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()

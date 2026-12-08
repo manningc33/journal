@@ -18,8 +18,6 @@ import (
 // The fixed zone keeps the tests independent of the machine's timezone.
 var testNow = time.Date(2026, 6, 28, 16, 43, 0, 0, time.FixedZone("test", -7*60*60))
 
-// newApp writes a config pointing journal_dir at a temp dir and returns a wired
-// App (with the clock fixed at testNow) plus the journal root and a fake runner.
 func newApp(t *testing.T) (App, string, *run.Fake) {
 	t.Helper()
 	journalDir := t.TempDir()

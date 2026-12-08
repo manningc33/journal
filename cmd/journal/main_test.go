@@ -12,8 +12,7 @@ import (
 	"github.com/rogpeppe/go-internal/testscript"
 )
 
-// clockEnv fixes the clock of the `journal` command inside test scripts.
-// Only this test entry point reads it; the real binary never does.
+// Only this test entry point reads clockEnv; the real binary never does.
 const clockEnv = "JOURNAL_TEST_NOW"
 
 // defaultNow is the parity example from the original scripts.
@@ -29,7 +28,6 @@ func TestMain(m *testing.M) {
 	})
 }
 
-// TestScripts runs the end-to-end scripts in testdata/script.
 // Run one with: go test ./cmd/journal -run 'TestScripts/<name>'
 func TestScripts(t *testing.T) {
 	testscript.Run(t, testscript.Params{
@@ -51,7 +49,6 @@ func TestScripts(t *testing.T) {
 	})
 }
 
-// scriptClock returns the clock named by clockEnv, or nil for the real one.
 func scriptClock() func() time.Time {
 	v := os.Getenv(clockEnv)
 	if v == "" {
@@ -65,8 +62,7 @@ func scriptClock() func() time.Time {
 	return func() time.Time { return now }
 }
 
-// record stands in for an external tool: it appends its arguments, one per
-// line, to $WORK/<name>.log so a script can assert how it was invoked.
+// record appends its arguments, one per line, to $WORK/<name>.log.
 func record(name string) {
 	f, err := os.OpenFile(filepath.Join(os.Getenv("WORK"), name+".log"), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
 	if err != nil {

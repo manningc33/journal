@@ -20,7 +20,7 @@ type App struct {
 	Err        io.Writer
 	Runner     run.Runner
 	ConfigPath string // empty uses config.DefaultPath
-	// Now is the clock. Nil means time.Now; tests set a fixed time.
+	// Nil means time.Now.
 	Now func() time.Time
 }
 
