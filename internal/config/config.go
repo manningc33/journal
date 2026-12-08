@@ -123,7 +123,6 @@ func Load(path string) (Config, error) {
 	return cfg, nil
 }
 
-// validate checks every date pattern, naming the offending key.
 func (f FormatConfig) validate() error {
 	for _, p := range []struct{ key, pattern string }{
 		{"format.dir", f.Dir},
@@ -138,9 +137,7 @@ func (f FormatConfig) validate() error {
 	return nil
 }
 
-// Render formats t with the given strftime pattern and applies the configured
-// text transforms. Patterns are validated by Load; an invalid one renders its
-// bad specifiers verbatim.
+// Render does not validate: a bad specifier is rendered verbatim.
 func (f FormatConfig) Render(pattern string, t time.Time) string {
 	return f.Transform.apply(datefmt.Format(pattern, t))
 }

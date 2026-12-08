@@ -163,7 +163,6 @@ func TestLoadRejectsBadFormats(t *testing.T) {
 	}
 }
 
-// Literal text in a format is rendered as written, then transformed.
 func TestRenderKeepsLiterals(t *testing.T) {
 	f := Defaults().Format
 	d := time.Date(2026, 6, 28, 16, 43, 0, 0, time.UTC)

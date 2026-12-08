@@ -101,7 +101,6 @@ func TestDateFromPathRejectsOutsideRoot(t *testing.T) {
 	}
 }
 
-// Formats with literal digits and date words still map both ways.
 func TestCustomFormatRoundTrips(t *testing.T) {
 	f := config.Defaults().Format
 	f.Dir = "Log 1/%Y/Monday notes %m"

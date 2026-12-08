@@ -25,7 +25,6 @@ func TestFormatMatchesOriginalScripts(t *testing.T) {
 	}
 }
 
-// Literal text that looks like a Go layout token must come out untouched.
 func TestFormatLeavesLiteralsAlone(t *testing.T) {
 	cases := map[string]string{
 		"# Day 1 of %Y, Monday notes": "# Day 1 of 2026, Monday notes",
@@ -104,8 +103,6 @@ func TestParseRejects(t *testing.T) {
 	}
 }
 
-// Every day of a leap year and a common year survives format then parse, in
-// the default path layout and the header's long form, whatever the case.
 func TestRoundTripEveryDay(t *testing.T) {
 	for _, pattern := range []string{"%Y/%m-%b/%d-%a.md", "%B %e, %Y (%A)"} {
 		for _, year := range []int{2024, 2026} {
