@@ -247,7 +247,6 @@ func TestRenderKeepsLiterals(t *testing.T) {
 	}
 }
 
-// The example config must load, and must show the default variant tag.
 func TestExampleConfigLoads(t *testing.T) {
 	cfg, err := Load(filepath.Join("..", "..", "config.example.toml"))
 	if err != nil {

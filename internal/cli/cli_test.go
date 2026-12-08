@@ -30,7 +30,6 @@ func newApp(t *testing.T) (App, string, *run.Fake) {
 		t.Fatal(err)
 	}
 	fake := &run.Fake{}
-	// By default every command succeeds and git says it is inside a repo.
 	fake.Handler = func(c run.Call) ([]byte, error) {
 		if c.Kind == "interactive" {
 			return nil, fake.InteractiveErr
@@ -41,8 +40,6 @@ func newApp(t *testing.T) (App, string, *run.Fake) {
 	return app, journalDir, fake
 }
 
-// inRepo answers git's "is this a work tree" question with yes and lets every
-// other command succeed silently.
 func inRepo(c run.Call) ([]byte, error) {
 	if c.Name == "git" && slices.Contains(c.Args, "--is-inside-work-tree") {
 		return []byte("true\n"), nil
@@ -50,7 +47,6 @@ func inRepo(c run.Call) ([]byte, error) {
 	return nil, nil
 }
 
-// writeEntry creates an entry file under the journal dir and returns its path.
 func writeEntry(t *testing.T, dir, name string) string {
 	t.Helper()
 	file := filepath.Join(dir, "2026", "06-jun", name)
@@ -65,7 +61,6 @@ func writeEntry(t *testing.T, dir, name string) string {
 
 const entryBody = "# h\n\nwords\n"
 
-// commitMessages lists the messages of the git commits the fake saw.
 func commitMessages(f *run.Fake) []string {
 	var msgs []string
 	for _, c := range f.Find("git", "commit") {
@@ -247,7 +242,6 @@ func TestCommitVariantTag(t *testing.T) {
 	}
 }
 
-// Every failure after the append puts the entry back, so a rerun appends once.
 func TestCommitRestoresEntryOnFailure(t *testing.T) {
 	fail := func(match func(run.Call) bool) func(run.Call) ([]byte, error) {
 		return func(c run.Call) ([]byte, error) {
@@ -287,7 +281,6 @@ func TestCommitRestoresEntryOnFailure(t *testing.T) {
 	}
 }
 
-// A linter that rewrote the file before failing is undone as well.
 func TestCommitRestoresLinterEdits(t *testing.T) {
 	app, dir, fake := newApp(t)
 	file := writeEntry(t, dir, "28-sun.md")
@@ -308,7 +301,6 @@ func TestCommitRestoresLinterEdits(t *testing.T) {
 	}
 }
 
-// Ctrl-C during git: the entry is restored and the index cleanup still runs.
 func TestCommitRestoresAfterCancel(t *testing.T) {
 	app, dir, fake := newApp(t)
 	file := writeEntry(t, dir, "28-sun.md")
@@ -391,7 +383,6 @@ func TestCommitWithoutGitLeavesEntryAlone(t *testing.T) {
 	}
 }
 
-// git wrote the commit and then failed: the entry must keep its message.
 func TestCommitKeepsEntryWhenCommitWasRecorded(t *testing.T) {
 	app, dir, fake := newApp(t)
 	file := writeEntry(t, dir, "28-sun.md")

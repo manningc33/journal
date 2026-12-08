@@ -9,13 +9,11 @@ import (
 	"github.com/manningc33/journal/internal/run"
 )
 
-// Repo is a git work tree that contains the journal directory.
 type Repo struct {
 	r   run.Runner
 	dir string
 }
 
-// Open checks that git is installed and that dir is inside a work tree.
 func Open(ctx context.Context, r run.Runner, dir string) (*Repo, error) {
 	if _, err := r.LookPath("git"); err != nil {
 		return nil, fmt.Errorf("git not found on PATH: %w", err)
@@ -31,14 +29,9 @@ func Open(ctx context.Context, r run.Runner, dir string) (*Repo, error) {
 	return g, nil
 }
 
-// CommitFile commits path, given relative to the repo's directory, and
-// nothing else: whatever else is staged or modified stays as it was. The
-// commit holds the file as it is on disk, including for an untracked or
-// partially staged file.
-//
-// committed reports whether a commit was recorded. It can be true alongside
-// an error when git failed only after writing the commit. When it is false
-// the index is left as it was before the call.
+// CommitFile commits path as it is on disk and nothing else: whatever else is
+// staged or modified stays as it was. committed can be true alongside an error
+// when git failed only after writing the commit.
 func (g *Repo) CommitFile(ctx context.Context, message, path string) (committed bool, err error) {
 	// Cleanup and the checks after a failure must run even once ctx is cancelled.
 	bg := context.WithoutCancel(ctx)
@@ -72,7 +65,7 @@ func (g *Repo) CommitFile(ctx context.Context, message, path string) (committed 
 	return false, err
 }
 
-// head is the current commit, or "" on a branch with no commits yet.
+// head is "" on a branch with no commits yet.
 func (g *Repo) head(ctx context.Context) string {
 	out, err := g.git(ctx, "rev-parse", "-q", "--verify", "HEAD")
 	if err != nil {

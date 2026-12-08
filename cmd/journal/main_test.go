@@ -67,8 +67,7 @@ func scriptClock() func() time.Time {
 	return func() time.Time { return now }
 }
 
-// failIfAsked makes the fake linter behave like one that rewrote part of the
-// file and then failed, when a script sets FAKE_LINTER_FAIL.
+// With FAKE_LINTER_FAIL set, the fake linter rewrites part of the file, then fails.
 func failIfAsked() {
 	if os.Getenv("FAKE_LINTER_FAIL") == "" {
 		return
@@ -82,8 +81,7 @@ func failIfAsked() {
 	os.Exit(1)
 }
 
-// record stands in for an external tool: it appends its arguments, one per
-// line, to $WORK/<name>.log so a script can assert how it was invoked.
+// record appends its arguments, one per line, to $WORK/<name>.log.
 func record(name string) {
 	f, err := os.OpenFile(filepath.Join(os.Getenv("WORK"), name+".log"), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
 	if err != nil {

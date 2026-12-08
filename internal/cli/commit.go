@@ -51,9 +51,8 @@ run again.`,
 	return cmd
 }
 
-// commit appends a message to one existing entry, lints it and records a git
-// commit of that file alone, dated from the entry's path. If anything fails
-// after the append, the file is put back so the command can simply be rerun.
+// The entry is changed only after every cheap check passes, and is put back if
+// anything fails afterwards, so the command can be rerun.
 func (a App) commit(ctx context.Context, file, message string) error {
 	message = strings.TrimSpace(message)
 	if message == "" {
@@ -68,7 +67,6 @@ func (a App) commit(ctx context.Context, file, message string) error {
 		return fmt.Errorf("file %s: %w", file, err)
 	}
 
-	// Everything that can fail cheaply happens before the file is touched.
 	date, err := entry.DateFromPath(cfg.JournalDir, file, cfg.Format)
 	if err != nil {
 		return err
@@ -122,8 +120,6 @@ func (a App) commit(ctx context.Context, file, message string) error {
 	return nil
 }
 
-// variantTag returns the "[n] " or "[n/total] " commit message tag for the
-// entry named base, or "" when the preset is off or the day has one entry.
 // total is the highest variant number present, so gaps cannot give [3/2].
 func variantTag(preset, dir, canonicalBase, base string) (string, error) {
 	if preset != config.VariantTagIndex && preset != config.VariantTagFraction {

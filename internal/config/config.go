@@ -49,12 +49,10 @@ type TransformConfig = entry.Transform
 type CommitConfig struct {
 	// {message} is replaced with the commit message.
 	AppendFormat string `toml:"append_format"`
-	// VariantTag marks commits on days with more than one entry: one of the
-	// VariantTag* presets.
+	// One of the VariantTag* presets.
 	VariantTag string `toml:"variant_tag"`
 }
 
-// Presets for CommitConfig.VariantTag.
 const (
 	VariantTagOff      = "off"      // 2026-06-28 msg
 	VariantTagIndex    = "index"    // 2026-06-28 [2] msg

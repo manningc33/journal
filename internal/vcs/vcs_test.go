@@ -10,8 +10,7 @@ import (
 	"github.com/manningc33/journal/internal/run"
 )
 
-// git scripts a fake git: each key is a subcommand, mapped to its output and
-// error. Subcommands not listed succeed with no output.
+// git scripts a fake git by subcommand; those not listed succeed with no output.
 type git map[string]struct {
 	out string
 	err error
@@ -24,7 +23,6 @@ func (g git) fake() *run.Fake {
 	}}
 }
 
-// subcommands lists the git subcommands the fake saw, in order.
 func subcommands(f *run.Fake) []string {
 	var subs []string
 	for _, c := range f.Calls {
@@ -141,7 +139,6 @@ func TestCommitFileReportsFailedUnstage(t *testing.T) {
 	}
 }
 
-// A commit that git recorded before failing must not be reported as absent.
 func TestCommitFileDetectsRecordedCommit(t *testing.T) {
 	heads := []string{"true\n", "aaa\n", "bbb\n"} // Open, before, after
 	f := &run.Fake{}
@@ -165,7 +162,6 @@ func TestCommitFileDetectsRecordedCommit(t *testing.T) {
 	}
 }
 
-// Cleanup must not be skipped because the context that failed git is cancelled.
 func TestCommitFileCleansUpAfterCancel(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	f := &run.Fake{}
@@ -200,7 +196,6 @@ func TestCommitFileCleansUpAfterCancel(t *testing.T) {
 	}
 }
 
-// ctxRecorder lets a test see the context each Capture call was given.
 type ctxRecorder struct {
 	*run.Fake
 	see func(context.Context, run.Call)
