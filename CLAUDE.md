@@ -37,16 +37,17 @@ The entrypoint (`cmd/journal`) and `internal/cli` only parse args and orchestrat
 `today -N` is not a real flag, so `today` disables cobra's flag parsing and handles its args in `today.go`.
 All logic lives in small, single-purpose packages:
 
-- `internal/datefmt` - converts strftime patterns (e.g. `%Y/%m-%b`) to Go layouts.
-  **One converter serves both formatting and parsing**, which is what makes the
-  date↔path round trip exact. Pure, no deps.
+- `internal/datefmt` - strftime formatting and parsing, a thin wrapper over `github.com/itchyny/timefmt-go`. Do not hand-roll date code here.
+  **One pattern (e.g. `%Y/%m-%b`) serves both formatting and parsing**, which is what makes the date↔path round trip possible.
+  `Format(pattern, t)` never fails (unknown specifiers render verbatim), so patterns are checked once with `Validate`, in `config.Load`.
+  `Parse` is deliberately tolerant of the config transforms (case, space runs, `%e` padding) and does not reject impossible dates or a wrong weekday; exactness comes from the round trip in `entry`.
 - `internal/config` - loads TOML over `Defaults()` (which encodes the original
   scripts' behavior); a missing file is not an error. `FormatConfig.Render`
   applies the strftime format plus the lowercase/squeeze transforms.
 - `internal/entry` - pure date↔path mapping. `DateFromPath` validates a path by
   **re-deriving the canonical path from the parsed date and comparing** - this
-  is the layout check (Go's `time.Parse` does NOT validate weekday, so don't rely
-  on that; see the round-trip instead).
+  is the layout check (`datefmt.Parse` is lenient about case, spaces and impossible dates, so
+  don't rely on it alone; see the round-trip instead).
 - `internal/editor`, `internal/linter`, `internal/vcs` - the three side effects.
 - `internal/run` - `Runner` interface wrapping `os/exec`. `run.Fake` (non-test
   file, so it's shared) records calls; this is how the side-effecting packages

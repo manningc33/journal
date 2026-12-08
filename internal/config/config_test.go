@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -140,5 +141,33 @@ func TestRenderSqueezesSinglDigitDay(t *testing.T) {
 	d := time.Date(2026, 6, 7, 9, 5, 0, 0, time.UTC) // single-digit day -> %e pads with a space
 	if got := f.Render(f.Header, d); got != "# june 7, 2026 (sunday 09:05)" {
 		t.Errorf("header = %q (spaces not squeezed?)", got)
+	}
+}
+
+func TestLoadRejectsBadFormats(t *testing.T) {
+	cases := map[string]string{
+		`dir = "%Y/%q"`:    `format.dir: date format "%Y/%q": unexpected format "%q"`,
+		`file = "%d.md%"`:  `format.file: date format "%d.md%": stray "%"`,
+		`header = "# %-d"`: `format.header: date format "# %-d": unexpected format "%-"`,
+		`commit = "%Y-%E"`: `format.commit: date format "%Y-%E": unexpected format "%E"`,
+	}
+	for line, want := range cases {
+		path := filepath.Join(t.TempDir(), "config.toml")
+		if err := os.WriteFile(path, []byte("[format]\n"+line+"\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		_, err := Load(path)
+		if err == nil || !strings.Contains(err.Error(), want) || !strings.Contains(err.Error(), path) {
+			t.Errorf("Load with %s: error = %v, want it to name the file and %q", line, err, want)
+		}
+	}
+}
+
+// Literal text in a format is rendered as written, then transformed.
+func TestRenderKeepsLiterals(t *testing.T) {
+	f := Defaults().Format
+	d := time.Date(2026, 6, 28, 16, 43, 0, 0, time.UTC)
+	if got := f.Render("# Day 1 of %Y, Monday notes", d); got != "# day 1 of 2026, monday notes" {
+		t.Errorf("header = %q", got)
 	}
 }

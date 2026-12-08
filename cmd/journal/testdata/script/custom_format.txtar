@@ -1,0 +1,67 @@
+# Digits and date words written into a format are literal text: they are not
+# replaced, and entries laid out with them still commit.
+exec git init -q -b main journal
+exec journal today
+cmp 'journal/log 1/2026/monday notes 06/day 1 - 28 june.md' want-entry.md
+exec journal commit 'journal/log 1/2026/monday notes 06/day 1 - 28 june.md' first
+exec git -C journal log --format=%s
+stdout '^Entry 1 on 28/06/2026: first$'
+
+# A file whose literal text differs from the format is not an entry.
+! exec journal commit 'journal/log 1/2026/monday notes 06/day 2 - 28 june.md' second
+stderr 'is not a valid journal entry'
+cmp 'journal/log 1/2026/monday notes 06/day 2 - 28 june.md' untouched.md
+
+# With the transforms off, case and the %e padding space are kept as rendered.
+env JOURNAL_CONFIG=$WORK/verbatim.toml
+env JOURNAL_TEST_NOW=2026-06-07T09:05:00Z
+exec git init -q -b main verbatim
+exec journal today
+cmp 'verbatim/Jun 2006 in 2026/Day 1 of June  7.md' want-verbatim.md
+exec journal commit 'verbatim/Jun 2006 in 2026/Day 1 of June  7.md' padded
+exec git -C verbatim log --format=%s
+stdout '^2026-06-07 padded$'
+
+-- config.toml --
+journal_dir = "$WORK/journal"
+
+[editor]
+cmd = "fake-editor"
+
+[linter]
+enabled = false
+
+[format]
+dir    = "Log 1/%Y/Monday notes %m"
+file   = "Day 1 - %d %B.md"
+header = "# Day 1 of %Y, Monday notes (PM 15:04)"
+commit = "Entry 1 on %d/%m/%Y:"
+-- verbatim.toml --
+journal_dir = "$WORK/verbatim"
+
+[editor]
+cmd = "fake-editor"
+
+[linter]
+enabled = false
+
+[format]
+dir    = "Jun 2006 in %Y"
+file   = "Day 1 of %B %e.md"
+header = "# Entry 2 for %A"
+
+[format.transform]
+lowercase      = false
+squeeze_spaces = false
+-- journal/log 1/2026/monday notes 06/day 2 - 28 june.md --
+# h
+-- untouched.md --
+# h
+-- want-entry.md --
+# day 1 of 2026, monday notes (pm 15:04)
+
+
+-- want-verbatim.md --
+# Entry 2 for Sunday
+
+

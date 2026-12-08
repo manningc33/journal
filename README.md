@@ -47,6 +47,8 @@ Without it, the built-in defaults reproduce the original scripts exactly - only
 `journal_dir` (default `~/journal`) typically needs setting. See
 [`config.example.toml`](config.example.toml) for every option, including the
 strftime-style date formats and the editor/linter commands.
+In a date format, only `%` specifiers are replaced.
+Any other text, digits and words like "Monday" included, is kept as written.
 
 Set `JOURNAL_CONFIG` to point at a config file in a non-standard location.
 

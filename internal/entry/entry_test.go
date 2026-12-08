@@ -100,3 +100,43 @@ func TestDateFromPathRejectsOutsideRoot(t *testing.T) {
 		t.Error("expected error for path outside root")
 	}
 }
+
+// Formats with literal digits and date words still map both ways.
+func TestCustomFormatRoundTrips(t *testing.T) {
+	f := config.Defaults().Format
+	f.Dir = "Log 1/%Y/Monday notes %m"
+	f.File = "Day 1 - %e %B.md"
+	root := t.TempDir()
+	for _, day := range []int{7, 28} {
+		d := time.Date(2026, 6, day, 0, 0, 0, 0, time.UTC)
+		for _, tr := range []config.TransformConfig{
+			{Lowercase: true, SqueezeSpaces: true},
+			{Lowercase: true},
+			{SqueezeSpaces: true},
+			{},
+		} {
+			f.Transform = tr
+			e := For(root, d, f)
+			got, err := DateFromPath(root, e.Path, f)
+			if err != nil {
+				t.Errorf("%+v: DateFromPath(%q): %v", tr, e.Path, err)
+				continue
+			}
+			if !got.Equal(d) {
+				t.Errorf("%+v: DateFromPath(%q) = %s, want %s", tr, e.Path, got, d)
+			}
+		}
+	}
+
+	f.Transform = config.TransformConfig{Lowercase: true, SqueezeSpaces: true}
+	if want := filepath.Join(root, "log 1", "2026", "monday notes 06", "day 1 - 7 june.md"); For(root, time.Date(2026, 6, 7, 0, 0, 0, 0, time.UTC), f).Path != want {
+		t.Errorf("path = %q, want %q", For(root, time.Date(2026, 6, 7, 0, 0, 0, 0, time.UTC), f).Path, want)
+	}
+	// Parse is lenient about case and spaces; the round trip is not.
+	for _, name := range []string{"Day 1 - 7 June.md", "day 1 -  7 june.md", "day 2 - 7 june.md", "day 1 - 07 june.md"} {
+		path := filepath.Join(root, "log 1", "2026", "monday notes 06", name)
+		if _, err := DateFromPath(root, path, f); err == nil {
+			t.Errorf("DateFromPath(%q): expected an error", path)
+		}
+	}
+}

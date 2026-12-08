@@ -23,6 +23,16 @@ args    = ["--fix"]
 # Used only when `cmd` is not found on PATH (e.g. a Mason install).
 fallback_path = "~/.local/share/nvim/mason/bin/markdownlint-cli2"
 
+# Common specifiers:
+#   %Y year (2026)      %y year (26)        %m month (06)       %d day (28)
+#   %e day, space padded ( 7)               %j day of year (179)
+#   %B month (June)     %b, %h month (Jun)  %A weekday (Sunday) %a weekday (Sun)
+#   %H hour (16)        %I hour (04)        %M minute (43)      %S second (09)
+#   %p AM or PM         %F = %Y-%m-%d       %T = %H:%M:%S       %R = %H:%M
+#   %% a literal percent sign
+# Other strftime specifiers work too, but not padding flags such as %-d.
+# Anything else in a pattern is literal text and is kept as written. An
+# unknown specifier is an error when the config loads.
 [format]
 dir    = "%Y/%m-%b"               # -> 2026/06-jun   (directory under journal_dir)
 file   = "%d-%a.md"               # -> 28-sun.md     (entry filename)

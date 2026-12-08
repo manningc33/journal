@@ -111,6 +111,10 @@ func Load(path string) (Config, error) {
 		return cfg, fmt.Errorf("config %s: %w", path, err)
 	}
 
+	if err := cfg.Format.validate(); err != nil {
+		return cfg, fmt.Errorf("config %s: %w", path, err)
+	}
+
 	cfg.JournalDir = expandPath(cfg.JournalDir)
 	cfg.Linter.FallbackPath = expandPath(cfg.Linter.FallbackPath)
 	if cfg.JournalDir == "" {
@@ -119,8 +123,24 @@ func Load(path string) (Config, error) {
 	return cfg, nil
 }
 
+// validate checks every date pattern, naming the offending key.
+func (f FormatConfig) validate() error {
+	for _, p := range []struct{ key, pattern string }{
+		{"format.dir", f.Dir},
+		{"format.file", f.File},
+		{"format.header", f.Header},
+		{"format.commit", f.Commit},
+	} {
+		if err := datefmt.Validate(p.pattern); err != nil {
+			return fmt.Errorf("%s: %w", p.key, err)
+		}
+	}
+	return nil
+}
+
 // Render formats t with the given strftime pattern and applies the configured
-// text transforms.
+// text transforms. Patterns are validated by Load; an invalid one renders its
+// bad specifiers verbatim.
 func (f FormatConfig) Render(pattern string, t time.Time) string {
 	return f.Transform.apply(datefmt.Format(pattern, t))
 }
