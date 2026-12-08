@@ -16,9 +16,23 @@ make install
 ```bash
 journal today                 # open today's entry (creating it if needed)
 journal today -1              # open yesterday's entry (-N = N days ago)
+journal today -n              # add another entry for today (28-sun2.md, ...)
 journal commit <file> <msg>   # append <msg>, lint, and git-commit the entry
-journal help
+journal version
+journal help [command]
 ```
+
+The full command reference is in [`docs/cli`](docs/cli/journal.md).
+
+### Shell completion
+
+```bash
+journal completion bash > ~/.local/share/bash-completion/completions/journal
+journal completion zsh  > "${fpath[1]}/_journal"
+journal completion fish > ~/.config/fish/completions/journal.fish
+```
+
+Run `journal completion <shell> --help` for details, including PowerShell.
 
 Entries are stored as `<journal_dir>/<YYYY>/<MM-mon>/<DD-day>.md`, e.g.
 `2026/06-jun/28-sun.md`. New entries start with a header line and open with the
@@ -29,7 +43,7 @@ validates the path matches the layout, and commits one entry at a time as
 ## Configuration
 
 Optional, at `~/.config/journal/config.toml` (or `$XDG_CONFIG_HOME/journal/`).
-Without it, the built-in defaults reproduce the original scripts exactly — only
+Without it, the built-in defaults reproduce the original scripts exactly - only
 `journal_dir` (default `~/journal`) typically needs setting. See
 [`config.example.toml`](config.example.toml) for every option, including the
 strftime-style date formats and the editor/linter commands.
@@ -42,6 +56,7 @@ Set `JOURNAL_CONFIG` to point at a config file in a non-standard location.
 make tools       # install the pinned golangci-lint (once)
 make check       # everything CI runs: format, lint, vet, tidy, race tests, build, vuln scan
 make fmt         # format the code
+make docs        # regenerate docs/cli and man pages after changing a command
 make help        # list all targets
 ```
 

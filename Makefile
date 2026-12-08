@@ -7,7 +7,7 @@ LDFLAGS := -ldflags "-X $(PKG)/internal/cli.Version=$(VERSION)"
 GOLANGCI_VERSION := $(shell cat .golangci-lint-version)
 GOVULNCHECK_VERSION := v1.10.0
 
-.PHONY: all check build install test test-race cover fmt fmt-check vet lint tidy tidy-check vuln tools clean help
+.PHONY: all check build install test test-race cover fmt fmt-check vet lint tidy tidy-check vuln docs tools clean help
 
 all: fmt check ## Format, then run every check
 
@@ -49,6 +49,9 @@ tidy-check: ## Fail if go.mod or go.sum need tidying
 
 vuln: ## Scan for known vulnerabilities
 	go run golang.org/x/vuln/cmd/govulncheck@$(GOVULNCHECK_VERSION) ./...
+
+docs: ## Regenerate the CLI reference (docs/cli) and man pages (bin/man)
+	go run ./internal/tools/gendocs -md docs/cli -man bin/man
 
 tools: ## Install the pinned golangci-lint
 	go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(GOLANGCI_VERSION)

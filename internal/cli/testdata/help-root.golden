@@ -1,0 +1,19 @@
+journal - a terminal journaling tool
+
+Opens dated markdown entries in your editor and records them as git commits.
+
+Usage:
+  journal [command]
+
+Available Commands:
+  commit      Append a message to an entry, lint it and git-commit it
+  completion  Generate the autocompletion script for the specified shell
+  help        Help about any command
+  today       Open today's entry (or the one from N days ago)
+  version     Print the version
+
+Flags:
+  -h, --help      help for journal
+  -v, --version   version for journal
+
+Use "journal [command] --help" for more information about a command.
