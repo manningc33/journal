@@ -26,7 +26,10 @@ func TestMain(m *testing.M) {
 		// nvim is the default editor; fake-editor is one journal knows nothing about.
 		"nvim":        func() { record("editor") },
 		"fake-editor": func() { record("editor") },
-		"fake-linter": func() { record("linter") },
+		"fake-linter": func() {
+			record("linter")
+			failIfAsked()
+		},
 	})
 }
 
@@ -64,7 +67,23 @@ func scriptClock() func() time.Time {
 	return func() time.Time { return now }
 }
 
-// record appends its arguments, one per line, to $WORK/<name>.log.
+// failIfAsked makes the fake linter behave like one that rewrote part of the
+// file and then failed, when a script sets FAKE_LINTER_FAIL.
+func failIfAsked() {
+	if os.Getenv("FAKE_LINTER_FAIL") == "" {
+		return
+	}
+	file := os.Args[len(os.Args)-1]
+	if err := os.WriteFile(file, []byte("half linted\n"), 0o644); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(2)
+	}
+	fmt.Fprintln(os.Stderr, "fake-linter: MD999 something is wrong")
+	os.Exit(1)
+}
+
+// record stands in for an external tool: it appends its arguments, one per
+// line, to $WORK/<name>.log so a script can assert how it was invoked.
 func record(name string) {
 	f, err := os.OpenFile(filepath.Join(os.Getenv("WORK"), name+".log"), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
 	if err != nil {

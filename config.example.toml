@@ -57,3 +57,9 @@ squeeze_spaces = true  # collapse the double space %e leaves on single-digit day
 [commit]
 # Appended to the entry before committing. {message} is the commit message.
 append_format = "\n\n> {message}\n"
+# Numbers commits on a day that has more than one entry (see `today -n`).
+#   "off"      -> 2026-06-28 msg
+#   "index"    -> 2026-06-28 [2] msg     (28-sun2.md is entry 2)
+#   "fraction" -> 2026-06-28 [2/2] msg   (the total is the entries present at commit time)
+# A day with a single entry is never tagged.
+variant_tag = "off"

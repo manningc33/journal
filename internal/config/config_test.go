@@ -142,6 +142,8 @@ func TestLoadValidates(t *testing.T) {
 		{"editor line zero", "[editor]\nline = 0", "editor.line: must be 1 or greater, got 0"},
 		{"editor line negative", "[editor]\nline = -4", "editor.line: must be 1 or greater, got -4"},
 		{"linter on with no cmd", "[linter]\ncmd = \"\"", "linter.cmd: must be set when linter.enabled is true"},
+		{"unknown variant_tag", "[commit]\nvariant_tag = \"count\"", `commit.variant_tag: must be "off", "index" or "fraction", got "count"`},
+		{"empty variant_tag", "[commit]\nvariant_tag = \"\"", `commit.variant_tag: must be "off", "index" or "fraction", got ""`},
 		{"path without a year", "[format]\ndir = \"notes\"", "format.dir and format.file must together contain the year, month and day"},
 		{"name ending in a digit", "[format]\nfile = \"%a-%d.md\"", `format.file: "%a-%d.md" renders names that end in a digit`},
 		{"empty file format", "[format]\nfile = \"\"", "format.file: must not be empty"},
@@ -242,5 +244,16 @@ func TestRenderKeepsLiterals(t *testing.T) {
 	d := time.Date(2026, 6, 28, 16, 43, 0, 0, time.UTC)
 	if got := f.Render("# Day 1 of %Y, Monday notes", d); got != "# day 1 of 2026, monday notes" {
 		t.Errorf("header = %q", got)
+	}
+}
+
+// The example config must load, and must show the default variant tag.
+func TestExampleConfigLoads(t *testing.T) {
+	cfg, err := Load(filepath.Join("..", "..", "config.example.toml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Commit.VariantTag != VariantTagOff || cfg.Commit.VariantTag != Defaults().Commit.VariantTag {
+		t.Errorf("example variant_tag = %q, want the default %q", cfg.Commit.VariantTag, VariantTagOff)
 	}
 }

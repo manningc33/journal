@@ -40,6 +40,21 @@ cursor on line 3. `commit` derives the commit date from the file's path,
 validates the path matches the layout, and commits one entry at a time as
 `YYYY-MM-DD <msg>`.
 
+`commit` records only the file you name.
+Other entries for the same day (`today -n` variants) and anything else staged or modified in the journal repository are left as they are.
+If the linter or git fails, the entry is put back as it was, so you can run the same command again.
+
+With `variant_tag` set in the `[commit]` section, commits on a day with more than one entry are numbered:
+
+| `variant_tag` | Commit message for `28-sun2.md` |
+|---|---|
+| `"off"` (default) | `2026-06-28 notes from call` |
+| `"index"` | `2026-06-28 [2] notes from call` |
+| `"fraction"` | `2026-06-28 [2/2] notes from call` |
+
+The total in `fraction` counts the entries that exist for that day when you commit.
+If you commit the first entry before creating the second, the first commit has no tag.
+
 ## Configuration
 
 Optional, at `~/.config/journal/config.toml` (or `$XDG_CONFIG_HOME/journal/`).

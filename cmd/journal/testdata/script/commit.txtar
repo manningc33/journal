@@ -24,9 +24,16 @@ exec journal commit journal/2026/06-jun/27-sat.md ran -5 --fast
 exec git -C journal log -1 --format=%s
 stdout '^2026-06-27 ran -5 --fast$'
 
-# PR 6 adds cases here: only the named file is committed (same-day variants
-# and other staged files are left alone), and a failed commit can be retried
-# without appending the message twice.
+# The success line names the one file committed.
+exec journal commit journal/2026/06-jun/27-sat.md one more
+stdout '^✓ committed 2026/06-jun/27-sat.md: 2026-06-27 one more$'
+
+# The file can be named from inside the journal too.
+cd journal/2026/06-jun
+exec journal commit 27-sat.md from inside
+cd $WORK
+exec git -C journal log -1 --format=%s
+stdout '^2026-06-27 from inside$'
 
 -- config.toml --
 journal_dir = "$WORK/journal"

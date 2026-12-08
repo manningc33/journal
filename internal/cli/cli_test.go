@@ -1,12 +1,14 @@
 package cli
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"io"
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -28,8 +30,48 @@ func newApp(t *testing.T) (App, string, *run.Fake) {
 		t.Fatal(err)
 	}
 	fake := &run.Fake{}
+	// By default every command succeeds and git says it is inside a repo.
+	fake.Handler = func(c run.Call) ([]byte, error) {
+		if c.Kind == "interactive" {
+			return nil, fake.InteractiveErr
+		}
+		return inRepo(c)
+	}
 	app := App{Out: io.Discard, Err: io.Discard, Runner: fake, ConfigPath: cfgPath, Now: func() time.Time { return testNow }}
 	return app, journalDir, fake
+}
+
+// inRepo answers git's "is this a work tree" question with yes and lets every
+// other command succeed silently.
+func inRepo(c run.Call) ([]byte, error) {
+	if c.Name == "git" && slices.Contains(c.Args, "--is-inside-work-tree") {
+		return []byte("true\n"), nil
+	}
+	return nil, nil
+}
+
+// writeEntry creates an entry file under the journal dir and returns its path.
+func writeEntry(t *testing.T, dir, name string) string {
+	t.Helper()
+	file := filepath.Join(dir, "2026", "06-jun", name)
+	if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(file, []byte(entryBody), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return file
+}
+
+const entryBody = "# h\n\nwords\n"
+
+// commitMessages lists the messages of the git commits the fake saw.
+func commitMessages(f *run.Fake) []string {
+	var msgs []string
+	for _, c := range f.Find("git", "commit") {
+		msgs = append(msgs, c.Args[4])
+	}
+	return msgs
 }
 
 func TestTodayCreatesAndOpens(t *testing.T) {
@@ -127,46 +169,249 @@ func TestTodayEditorFailure(t *testing.T) {
 	}
 }
 
-func TestCommitStagesAllDayFiles(t *testing.T) {
+func TestCommitTouchesOnlyTheNamedFile(t *testing.T) {
 	app, dir, fake := newApp(t)
-	entryDir := filepath.Join(dir, "2026", "06-jun")
-	if err := os.MkdirAll(entryDir, 0o755); err != nil {
-		t.Fatal(err)
+	for _, name := range []string{"28-sun.md", "28-sun3.md"} {
+		writeEntry(t, dir, name)
 	}
-	for _, name := range []string{"28-sun.md", "28-sun2.md", "28-sun3.md"} {
-		if err := os.WriteFile(filepath.Join(entryDir, name), []byte("# h\n\n\n"), 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
-	target := filepath.Join(entryDir, "28-sun2.md")
+	target := writeEntry(t, dir, "28-sun2.md")
+	var out bytes.Buffer
+	app.Out = &out
 	if err := app.Run(context.Background(), []string{"commit", target, "split", "entry"}); err != nil {
 		t.Fatal(err)
 	}
 
-	var add *run.Call
-	for i := range fake.Calls {
-		if fake.Calls[i].Name == "git" && len(fake.Calls[i].Args) > 2 && fake.Calls[i].Args[2] == "add" {
-			add = &fake.Calls[i]
+	if body, _ := os.ReadFile(target); string(body) != entryBody+"\n\n> split entry\n" {
+		t.Errorf("target = %q", body)
+	}
+	for _, name := range []string{"28-sun.md", "28-sun3.md"} {
+		if body, _ := os.ReadFile(filepath.Join(filepath.Dir(target), name)); string(body) != entryBody {
+			t.Errorf("sibling %s was changed: %q", name, body)
 		}
 	}
-	if add == nil {
-		t.Fatal("no git add call")
-	}
-	staged := strings.Join(add.Args[3:], " ")
-	for _, name := range []string{"28-sun.md", "28-sun2.md", "28-sun3.md"} {
-		if !strings.Contains(staged, name) {
-			t.Errorf("%s not staged; add args = %v", name, add.Args)
+	for _, c := range fake.Calls {
+		for _, arg := range c.Args {
+			if strings.Contains(arg, "28-sun.md") || strings.Contains(arg, "28-sun3.md") {
+				t.Errorf("a sibling entry was passed to %s: %v", c.Name, c.Args)
+			}
 		}
 	}
+	commit := fake.Find("git", "commit")
+	want := []string{"-C", dir, "commit", "-m", "2026-06-28 split entry", "--only", "--", "2026/06-jun/28-sun2.md"}
+	if len(commit) != 1 || !slices.Equal(commit[0].Args, want) {
+		t.Errorf("commit calls = %v, want one with %v", commit, want)
+	}
+	if got, want := out.String(), "✓ committed 2026/06-jun/28-sun2.md: 2026-06-28 split entry\n"; !strings.HasSuffix(got, want) {
+		t.Errorf("output = %q, want it to end with %q", got, want)
+	}
+}
 
-	// The message is appended only to the file being committed.
-	body, _ := os.ReadFile(target)
-	if !strings.Contains(string(body), "> split entry") {
-		t.Errorf("append missing from target: %q", body)
+func TestCommitVariantTag(t *testing.T) {
+	cases := []struct {
+		preset  string
+		present []string
+		file    string
+		want    string
+	}{
+		{"off", []string{"28-sun.md", "28-sun2.md"}, "28-sun2.md", "2026-06-28 msg"},
+		{"index", []string{"28-sun.md"}, "28-sun.md", "2026-06-28 msg"},
+		{"index", []string{"28-sun.md", "28-sun2.md"}, "28-sun.md", "2026-06-28 [1] msg"},
+		{"index", []string{"28-sun.md", "28-sun2.md"}, "28-sun2.md", "2026-06-28 [2] msg"},
+		{"fraction", []string{"28-sun.md"}, "28-sun.md", "2026-06-28 msg"},
+		{"fraction", []string{"28-sun.md", "28-sun2.md"}, "28-sun.md", "2026-06-28 [1/2] msg"},
+		{"fraction", []string{"28-sun.md", "28-sun2.md"}, "28-sun2.md", "2026-06-28 [2/2] msg"},
+		// A gap: the total is the highest number present, never below n.
+		{"fraction", []string{"28-sun.md", "28-sun3.md"}, "28-sun3.md", "2026-06-28 [3/3] msg"},
+		{"fraction", []string{"28-sun.md", "28-sun3.md"}, "28-sun.md", "2026-06-28 [1/3] msg"},
+		// Other days and stray files do not count.
+		{"fraction", []string{"28-sun.md", "27-sat.md", "28-sunday.md", "notes.txt"}, "28-sun.md", "2026-06-28 msg"},
 	}
-	other, _ := os.ReadFile(filepath.Join(entryDir, "28-sun.md"))
-	if strings.Contains(string(other), "> split entry") {
-		t.Errorf("message leaked into a sibling file")
+	for _, tc := range cases {
+		t.Run(tc.preset+" "+strings.Join(tc.present, ",")+" "+tc.file, func(t *testing.T) {
+			app, dir, fake := newApp(t)
+			cfg := "journal_dir = '" + dir + "'\n[commit]\nvariant_tag = \"" + tc.preset + "\"\n"
+			if err := os.WriteFile(app.ConfigPath, []byte(cfg), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			for _, name := range tc.present {
+				writeEntry(t, dir, name)
+			}
+			file := filepath.Join(dir, "2026", "06-jun", tc.file)
+			if err := app.Run(context.Background(), []string{"commit", file, "msg"}); err != nil {
+				t.Fatal(err)
+			}
+			if got := commitMessages(fake); !slices.Equal(got, []string{tc.want}) {
+				t.Errorf("commit messages = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
+// Every failure after the append puts the entry back, so a rerun appends once.
+func TestCommitRestoresEntryOnFailure(t *testing.T) {
+	fail := func(match func(run.Call) bool) func(run.Call) ([]byte, error) {
+		return func(c run.Call) ([]byte, error) {
+			if match(c) {
+				return []byte("it broke"), errors.New("exit status 1")
+			}
+			return inRepo(c)
+		}
+	}
+	cases := map[string]func(run.Call) bool{
+		"linter":       func(c run.Call) bool { return strings.HasSuffix(c.Name, "markdownlint-cli2") },
+		"git ls-files": func(c run.Call) bool { return c.Name == "git" && c.Args[2] == "ls-files" },
+		"git add":      func(c run.Call) bool { return c.Name == "git" && c.Args[2] == "add" },
+		"git commit":   func(c run.Call) bool { return c.Name == "git" && c.Args[2] == "commit" },
+	}
+	for name, match := range cases {
+		t.Run(name, func(t *testing.T) {
+			app, dir, fake := newApp(t)
+			file := writeEntry(t, dir, "28-sun.md")
+			fake.Handler = fail(match)
+			err := app.Run(context.Background(), []string{"commit", file, "msg"})
+			if err == nil || !strings.Contains(err.Error(), "it broke") {
+				t.Fatalf("error = %v, want the failure with its output", err)
+			}
+			if body, _ := os.ReadFile(file); string(body) != entryBody {
+				t.Errorf("entry not restored: %q", body)
+			}
+
+			fake.Handler = inRepo
+			if err := app.Run(context.Background(), []string{"commit", file, "msg"}); err != nil {
+				t.Fatal(err)
+			}
+			if body, _ := os.ReadFile(file); string(body) != entryBody+"\n\n> msg\n" {
+				t.Errorf("after the retry the entry is %q, want the message once", body)
+			}
+		})
+	}
+}
+
+// A linter that rewrote the file before failing is undone as well.
+func TestCommitRestoresLinterEdits(t *testing.T) {
+	app, dir, fake := newApp(t)
+	file := writeEntry(t, dir, "28-sun.md")
+	fake.Handler = func(c run.Call) ([]byte, error) {
+		if strings.HasSuffix(c.Name, "markdownlint-cli2") {
+			if err := os.WriteFile(file, []byte("mangled"), 0o644); err != nil {
+				t.Error(err)
+			}
+			return nil, errors.New("exit status 1")
+		}
+		return inRepo(c)
+	}
+	if err := app.Run(context.Background(), []string{"commit", file, "msg"}); err == nil {
+		t.Fatal("expected the linter failure")
+	}
+	if body, _ := os.ReadFile(file); string(body) != entryBody {
+		t.Errorf("entry not restored: %q", body)
+	}
+}
+
+// Ctrl-C during git: the entry is restored and the index cleanup still runs.
+func TestCommitRestoresAfterCancel(t *testing.T) {
+	app, dir, fake := newApp(t)
+	file := writeEntry(t, dir, "28-sun.md")
+	ctx, cancel := context.WithCancel(context.Background())
+	fake.Handler = func(c run.Call) ([]byte, error) {
+		if c.Name == "git" && c.Args[2] == "commit" {
+			cancel()
+			return nil, context.Canceled
+		}
+		if c.Name == "git" && c.Args[2] == "rev-parse" && !slices.Contains(c.Args, "--is-inside-work-tree") {
+			return nil, errors.New("exit status 1") // no commits yet
+		}
+		return inRepo(c)
+	}
+	if err := app.Run(ctx, []string{"commit", file, "msg"}); !errors.Is(err, context.Canceled) {
+		t.Fatalf("error = %v, want context.Canceled", err)
+	}
+	if body, _ := os.ReadFile(file); string(body) != entryBody {
+		t.Errorf("entry not restored: %q", body)
+	}
+	if len(fake.Find("git", "reset")) != 1 {
+		t.Errorf("the intent-to-add was not undone: %v", fake.Calls)
+	}
+}
+
+func TestCommitSaysWhenRestoreFails(t *testing.T) {
+	app, dir, fake := newApp(t)
+	file := writeEntry(t, dir, "28-sun.md")
+	fake.Handler = func(c run.Call) ([]byte, error) {
+		if strings.HasSuffix(c.Name, "markdownlint-cli2") {
+			// Make the restore impossible.
+			if err := os.Chmod(file, 0o444); err != nil {
+				t.Error(err)
+			}
+			return nil, errors.New("exit status 1")
+		}
+		return inRepo(c)
+	}
+	t.Cleanup(func() { _ = os.Chmod(file, 0o644) })
+	err := app.Run(context.Background(), []string{"commit", file, "msg"})
+	if body, _ := os.ReadFile(file); string(body) == entryBody {
+		t.Skip("read-only files are writable here (running as root?)")
+	}
+	if err == nil || !strings.Contains(err.Error(), "also failed to restore "+file) || !strings.Contains(err.Error(), "exit status 1") {
+		t.Errorf("error = %v, want the linter failure and the failed restore", err)
+	}
+}
+
+func TestCommitOutsideGitRepoLeavesEntryAlone(t *testing.T) {
+	app, dir, fake := newApp(t)
+	file := writeEntry(t, dir, "28-sun.md")
+	fake.Handler = func(c run.Call) ([]byte, error) {
+		if c.Name == "git" {
+			return []byte("fatal: not a git repository"), errors.New("exit status 128")
+		}
+		return nil, nil
+	}
+	err := app.Run(context.Background(), []string{"commit", file, "msg"})
+	if want := dir + " is not a git repository (run `git init` there first)"; err == nil || err.Error() != want {
+		t.Errorf("error = %v, want %q", err, want)
+	}
+	if body, _ := os.ReadFile(file); string(body) != entryBody {
+		t.Errorf("entry touched: %q", body)
+	}
+	if len(fake.Calls) != 1 {
+		t.Errorf("expected only the repo check, calls = %v", fake.Calls)
+	}
+}
+
+func TestCommitWithoutGitLeavesEntryAlone(t *testing.T) {
+	app, dir, fake := newApp(t)
+	file := writeEntry(t, dir, "28-sun.md")
+	fake.NotFound = map[string]bool{"git": true}
+	err := app.Run(context.Background(), []string{"commit", file, "msg"})
+	if err == nil || !strings.Contains(err.Error(), "git not found on PATH") {
+		t.Errorf("error = %v", err)
+	}
+	if body, _ := os.ReadFile(file); string(body) != entryBody || len(fake.Calls) != 0 {
+		t.Errorf("entry touched or commands run: %q, %v", body, fake.Calls)
+	}
+}
+
+// git wrote the commit and then failed: the entry must keep its message.
+func TestCommitKeepsEntryWhenCommitWasRecorded(t *testing.T) {
+	app, dir, fake := newApp(t)
+	file := writeEntry(t, dir, "28-sun.md")
+	head := "aaa\n"
+	fake.Handler = func(c run.Call) ([]byte, error) {
+		switch {
+		case c.Name == "git" && c.Args[2] == "commit":
+			head = "bbb\n"
+			return nil, errors.New("signal: killed")
+		case c.Name == "git" && c.Args[2] == "rev-parse" && !slices.Contains(c.Args, "--is-inside-work-tree"):
+			return []byte(head), nil
+		}
+		return inRepo(c)
+	}
+	err := app.Run(context.Background(), []string{"commit", file, "msg"})
+	if err == nil || !strings.Contains(err.Error(), "the commit was recorded") {
+		t.Errorf("error = %v", err)
+	}
+	if body, _ := os.ReadFile(file); string(body) != entryBody+"\n\n> msg\n" {
+		t.Errorf("entry = %q, want the message kept to match the commit", body)
 	}
 }
 
@@ -212,6 +457,9 @@ func TestCommitAppendsLintsAndCommits(t *testing.T) {
 	if lint == nil || add == nil || commit == nil {
 		t.Fatalf("missing steps; calls = %+v", fake.Calls)
 	}
+	if !slices.Contains(lint.Args, file) {
+		t.Errorf("linter not run on the entry: %v", lint.Args)
+	}
 	if msg := commit.Args[4]; msg != "2026-06-28 did stuff" {
 		t.Errorf("commit message = %q", msg)
 	}
@@ -239,31 +487,6 @@ func TestUnknownCommand(t *testing.T) {
 	app, _, _ := newApp(t)
 	if err := app.Run(context.Background(), []string{"frobnicate"}); err == nil {
 		t.Error("expected error for unknown command")
-	}
-}
-
-func TestCommitReportsGitFailure(t *testing.T) {
-	app, dir, fake := newApp(t)
-	file := filepath.Join(dir, "2026", "06-jun", "28-sun.md")
-	if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(file, []byte("# h\n\n\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	// git add succeeds, git commit fails.
-	fake.Handler = func(c run.Call) ([]byte, error) {
-		if c.Name == "git" && c.Args[2] == "commit" {
-			return []byte("nothing to commit"), errors.New("exit status 1")
-		}
-		return nil, nil
-	}
-	err := app.Run(context.Background(), []string{"commit", file, "msg"})
-	if err == nil || !strings.Contains(err.Error(), "git commit") || !strings.Contains(err.Error(), "nothing to commit") {
-		t.Errorf("error = %v, want the git commit failure with its output", err)
-	}
-	if len(fake.Find("git", "add")) != 1 {
-		t.Errorf("git add should have run once: %+v", fake.Calls)
 	}
 }
 

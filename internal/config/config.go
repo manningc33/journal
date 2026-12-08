@@ -49,7 +49,17 @@ type TransformConfig = entry.Transform
 type CommitConfig struct {
 	// {message} is replaced with the commit message.
 	AppendFormat string `toml:"append_format"`
+	// VariantTag marks commits on days with more than one entry: one of the
+	// VariantTag* presets.
+	VariantTag string `toml:"variant_tag"`
 }
+
+// Presets for CommitConfig.VariantTag.
+const (
+	VariantTagOff      = "off"      // 2026-06-28 msg
+	VariantTagIndex    = "index"    // 2026-06-28 [2] msg
+	VariantTagFraction = "fraction" // 2026-06-28 [2/2] msg
+)
 
 // Defaults returns a Config equivalent to the original today.sh / jcommit.sh.
 func Defaults() Config {
@@ -63,7 +73,7 @@ func Defaults() Config {
 			FallbackPath: "~/.local/share/nvim/mason/bin/markdownlint-cli2",
 		},
 		Format: entry.DefaultFormat(),
-		Commit: CommitConfig{AppendFormat: "\n\n> {message}\n"},
+		Commit: CommitConfig{AppendFormat: "\n\n> {message}\n", VariantTag: VariantTagOff},
 	}
 }
 
@@ -137,6 +147,12 @@ func (c Config) validate() error {
 		return fmt.Errorf("editor.line: must be 1 or greater, got %d", c.Editor.Line)
 	case c.Linter.Enabled && strings.TrimSpace(c.Linter.Cmd) == "":
 		return errors.New("linter.cmd: must be set when linter.enabled is true")
+	}
+	switch c.Commit.VariantTag {
+	case VariantTagOff, VariantTagIndex, VariantTagFraction:
+	default:
+		return fmt.Errorf("commit.variant_tag: must be %q, %q or %q, got %q",
+			VariantTagOff, VariantTagIndex, VariantTagFraction, c.Commit.VariantTag)
 	}
 	return c.Format.Validate()
 }

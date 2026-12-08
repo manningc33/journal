@@ -130,9 +130,8 @@ func TestCommitMessageKeepsDashWords(t *testing.T) {
 	if err := app.Run(context.Background(), []string{"commit", file, "ran", "-5", "--fast", "-n"}); err != nil {
 		t.Fatal(err)
 	}
-	last := fake.Calls[len(fake.Calls)-1]
-	if got := last.Args[len(last.Args)-1]; got != "2026-06-28 ran -5 --fast -n" {
-		t.Errorf("commit message = %q", got)
+	if got := commitMessages(fake); len(got) != 1 || got[0] != "2026-06-28 ran -5 --fast -n" {
+		t.Errorf("commit messages = %q", got)
 	}
 }
 

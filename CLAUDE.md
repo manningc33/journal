@@ -84,6 +84,9 @@ All logic lives in small, single-purpose packages:
   this exact output - update them deliberately, not to make red go green.
 - `commit` must derive its date from the path (validated), commit exactly one
   entry, and mutate the file only after validation succeeds.
+  "Exactly one" means the named file only: never same-day variants, never whatever else is staged (`vcs.Repo.CommitFile` uses `git commit --only -- <file>`).
+  Any failure after the append must restore the file's original bytes and leave the index as it was, so a rerun appends the message once.
+  Add a case to `commit_scope.txtar` or `commit_retry.txtar` when touching this.
 - After adding or changing a command, flag or help text, run `make docs` and `go test ./internal/cli -update`.
   Tests fail if `docs/cli` or the help golden files in `internal/cli/testdata` are out of date.
 - Module path is `github.com/manningc33/journal`.
