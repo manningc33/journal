@@ -39,8 +39,12 @@ Set `JOURNAL_CONFIG` to point at a config file in a non-standard location.
 ## Development
 
 ```bash
-make test        # unit tests
-make test-race   # tests with the race detector
-make cover       # coverage report
-make all         # fmt + vet + test + build
+make tools       # install the pinned golangci-lint (once)
+make check       # everything CI runs: format, lint, vet, tidy, race tests, build, vuln scan
+make fmt         # format the code
+make help        # list all targets
 ```
+
+## License
+
+[MIT](LICENSE)

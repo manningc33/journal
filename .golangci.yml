@@ -1,12 +1,35 @@
+version: "2"
+
 run:
   timeout: 3m
 
 linters:
   enable:
     - errcheck
+    - errorlint
+    - gocritic
     - govet
     - ineffassign
-    - staticcheck
-    - unused
     - misspell
+    - nolintlint
     - revive
+    - staticcheck
+    - unparam
+    - unused
+    - usetesting
+  settings:
+    errcheck:
+      # Output goes to the terminal; a failed write has no useful recovery.
+      exclude-functions:
+        - fmt.Fprint
+        - fmt.Fprintf
+        - fmt.Fprintln
+
+formatters:
+  enable:
+    - gofumpt
+    - goimports
+  settings:
+    goimports:
+      local-prefixes:
+        - github.com/manningc33/journal

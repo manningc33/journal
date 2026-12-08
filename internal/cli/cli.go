@@ -218,8 +218,8 @@ func appendToFile(path, text string) error {
 	if err != nil {
 		return err
 	}
-	defer f.Close()
 	if _, err := f.WriteString(text); err != nil {
+		_ = f.Close()
 		return err
 	}
 	return f.Close()

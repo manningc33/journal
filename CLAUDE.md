@@ -12,16 +12,21 @@ they now live as defaults in `internal/config`, overridable via config.
 ## Commands
 
 ```bash
+make check       # everything CI runs: format check, lint, vet, tidy check, race tests, build, govulncheck
+make fmt         # gofumpt + goimports via golangci-lint
 make test        # go test ./...
-make test-race   # race detector
 make cover       # coverage report (coverage.out)
 make build       # -> bin/journal
-make all         # fmt + vet + test + build
+make tools       # install the pinned golangci-lint
+make help        # list all targets
 go test ./internal/entry -run TestDateFromPath   # a single package / test
 ```
 
-CI (`.github/workflows/ci.yml`) gates on `gofmt -l` being empty, `go vet`,
-`go test -race`, and golangci-lint — run `make fmt vet test` before assuming green.
+**A change is done when `make check` is green.**
+CI (`.github/workflows/ci.yml`) runs the same make targets, so green locally means green in CI.
+
+The golangci-lint version is pinned in `.golangci-lint-version`, read by both the Makefile and CI.
+`make lint` fails if the tool is missing or is a different version.
 
 ## Architecture
 

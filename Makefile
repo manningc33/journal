@@ -3,9 +3,15 @@ PKG := github.com/manningc33/journal
 VERSION := $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 LDFLAGS := -ldflags "-X $(PKG)/internal/cli.Version=$(VERSION)"
 
-.PHONY: all build install test test-race cover fmt vet lint tidy clean
+# Tool versions. CI reads the same .golangci-lint-version file.
+GOLANGCI_VERSION := $(shell cat .golangci-lint-version)
+GOVULNCHECK_VERSION := v1.10.0
 
-all: fmt vet test build
+.PHONY: all check build install test test-race cover fmt fmt-check vet lint tidy tidy-check vuln tools clean help
+
+all: fmt check ## Format, then run every check
+
+check: fmt-check lint vet tidy-check test-race build vuln ## Run everything CI runs
 
 build: ## Build the journal binary into ./bin
 	go build $(LDFLAGS) -o bin/$(BINARY) ./cmd/journal
@@ -19,21 +25,42 @@ test: ## Run unit tests
 test-race: ## Run tests with the race detector
 	go test -race ./...
 
-cover: ## Run tests and open the coverage report
+cover: ## Run tests and print the coverage report
 	go test -coverprofile=coverage.out ./...
 	go tool cover -func=coverage.out
 
-fmt: ## Format all Go source
-	gofmt -w .
+fmt: golangci-lint ## Format all Go source (gofumpt + goimports)
+	golangci-lint fmt
+
+fmt-check: golangci-lint ## Fail if any Go source is unformatted
+	golangci-lint fmt --diff
 
 vet: ## Run go vet
 	go vet ./...
 
-lint: ## Run golangci-lint if installed
-	@command -v golangci-lint >/dev/null 2>&1 && golangci-lint run || echo "golangci-lint not installed; skipping"
+lint: golangci-lint ## Run golangci-lint
+	golangci-lint run
 
 tidy: ## Tidy module dependencies
 	go mod tidy
 
+tidy-check: ## Fail if go.mod or go.sum need tidying
+	go mod tidy -diff
+
+vuln: ## Scan for known vulnerabilities
+	go run golang.org/x/vuln/cmd/govulncheck@$(GOVULNCHECK_VERSION) ./...
+
+tools: ## Install the pinned golangci-lint
+	go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(GOLANGCI_VERSION)
+
 clean: ## Remove build artifacts
 	rm -rf bin coverage.out
+
+help: ## List targets
+	@grep -hE '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
+
+# Fails when golangci-lint is missing or is not the pinned version.
+.PHONY: golangci-lint
+golangci-lint:
+	@command -v golangci-lint >/dev/null 2>&1 || { echo "golangci-lint not installed; run 'make tools'"; exit 1; }
+	@have="v$$(golangci-lint version --short)"; [ "$$have" = "$(GOLANGCI_VERSION)" ] || { echo "golangci-lint $$have installed, want $(GOLANGCI_VERSION); run 'make tools'"; exit 1; }
