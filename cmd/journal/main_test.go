@@ -23,8 +23,8 @@ func TestMain(m *testing.M) {
 		"journal": func() {
 			os.Exit(realMain(os.Args[1:], os.Stdout, os.Stderr, os.Getenv, scriptClock()))
 		},
-		// nvim is the default editor; fake-editor is one journal knows nothing about.
-		"nvim":        func() { record("editor"); writeIfAsked() },
+		// vi is the default editor; fake-editor is one journal knows nothing about.
+		"vi":          func() { record("editor"); writeIfAsked() },
 		"fake-editor": func() { record("editor"); writeIfAsked() },
 		"fake-formatter": func() {
 			record("formatter")

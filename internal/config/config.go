@@ -1,5 +1,4 @@
-// Package config loads journal settings from TOML over defaults that reproduce
-// the original shell scripts.
+// Package config loads journal settings from TOML over built-in defaults.
 package config
 
 import (
@@ -14,17 +13,17 @@ import (
 
 	"github.com/BurntSushi/toml"
 
+	"github.com/manningc33/journal/internal/datefmt"
 	"github.com/manningc33/journal/internal/entry"
 )
 
 type Config struct {
-	JournalDir string          `toml:"journal_dir"`
-	Editor     EditorConfig    `toml:"editor"`
-	Formatter  FormatterConfig `toml:"formatter"`
-	Format     FormatConfig    `toml:"format"`
-	Open       OpenConfig      `toml:"open"`
-	Commit     CommitConfig    `toml:"commit"`
-	Update     UpdateConfig    `toml:"update"`
+	JournalDir string       `toml:"journal_dir"`
+	Editor     EditorConfig `toml:"editor"`
+	Entry      EntryConfig  `toml:"entry"`
+	Open       OpenConfig   `toml:"open"`
+	Commit     CommitConfig `toml:"commit"`
+	Update     UpdateConfig `toml:"update"`
 }
 
 type EditorConfig struct {
@@ -33,7 +32,6 @@ type EditorConfig struct {
 	// {line} and {file} are placeholders; the file is appended if {file} is absent.
 	// Nil means "+{line}" for editors that understand it.
 	Args []string `toml:"args"`
-	Line int      `toml:"line"`
 }
 
 type FormatterConfig struct {
@@ -42,8 +40,6 @@ type FormatterConfig struct {
 	Args    []string `toml:"args"`
 	// One of the OnFailure* values.
 	OnFailure string `toml:"on_failure"`
-	// Used when Cmd is not on PATH.
-	FallbackPath string `toml:"fallback_path"`
 }
 
 const (
@@ -56,11 +52,9 @@ type OpenConfig struct {
 	CreatePast bool `toml:"create_past"`
 }
 
-// FormatConfig is the [format] table. It is defined in entry, which owns the
+// EntryConfig is the [entry] table. It is defined in entry, which owns the
 // date<->path layout.
-type FormatConfig = entry.Format
-
-type TransformConfig = entry.Transform
+type EntryConfig = entry.Format
 
 type UpdateConfig struct {
 	// Notify prints a line, at most once a day, when a newer release exists.
@@ -68,32 +62,38 @@ type UpdateConfig struct {
 }
 
 type CommitConfig struct {
-	// {message} is replaced with the commit message.
-	AppendFormat string `toml:"append_format"`
-	// One of the VariantTag* presets.
-	VariantTag string `toml:"variant_tag"`
+	// Date prefix of the commit message.
+	Date string `toml:"date"`
+	// Appended to the entry; {message} is replaced with the commit message.
+	Append string `toml:"append"`
+	// One of the Numbering* presets.
+	Numbering string `toml:"numbering"`
+	// Runs on the entry between the append and the commit.
+	Formatter FormatterConfig `toml:"formatter"`
 }
 
 const (
-	VariantTagOff      = "off"      // 2026-06-28 msg
-	VariantTagIndex    = "index"    // 2026-06-28 [2] msg
-	VariantTagFraction = "fraction" // 2026-06-28 [2/2] msg
+	NumberingOff      = "off"      // 2026-06-28 msg
+	NumberingIndex    = "index"    // 2026-06-28 [2] msg
+	NumberingFraction = "fraction" // 2026-06-28 [2/2] msg
 )
 
-// Defaults returns a Config equivalent to the original today.sh / jcommit.sh.
+// Defaults is what a missing config file means, and what config.example.toml spells out.
 func Defaults() Config {
 	return Config{
 		JournalDir: "~/journal",
-		Editor:     EditorConfig{Line: 3},
-		Formatter: FormatterConfig{
-			Enabled:      false,
-			Cmd:          "markdownlint-cli2",
-			Args:         []string{"--fix"},
-			OnFailure:    OnFailureAbort,
-			FallbackPath: "~/.local/share/nvim/mason/bin/markdownlint-cli2",
+		Entry:      entry.DefaultFormat(),
+		Commit: CommitConfig{
+			Date:      "%Y-%m-%d",
+			Append:    "\n\n> {message}\n",
+			Numbering: NumberingOff,
+			Formatter: FormatterConfig{
+				Enabled:   false,
+				Cmd:       "markdownlint-cli2",
+				Args:      []string{"--fix"},
+				OnFailure: OnFailureAbort,
+			},
 		},
-		Format: entry.DefaultFormat(),
-		Commit: CommitConfig{AppendFormat: "\n\n> {message}\n", VariantTag: VariantTagOff},
 		Update: UpdateConfig{Notify: true},
 	}
 }
@@ -136,7 +136,7 @@ func Load(path string, getenv func(string) string) (Config, error) {
 
 	// Expand first, so a journal_dir that is only an unset $VAR is caught.
 	cfg.JournalDir = cleanPath(expandPath(cfg.JournalDir, getenv))
-	cfg.Formatter.FallbackPath = cleanPath(expandPath(cfg.Formatter.FallbackPath, getenv))
+	cfg.Commit.Formatter.Cmd = expandPath(cfg.Commit.Formatter.Cmd, getenv)
 	if err := cfg.validate(); err != nil {
 		return fail(err)
 	}
@@ -167,23 +167,24 @@ func (c Config) validate() error {
 	switch {
 	case strings.TrimSpace(c.JournalDir) == "":
 		return errors.New("journal_dir: must be set")
-	case c.Editor.Line < 1:
-		return fmt.Errorf("editor.line: must be 1 or greater, got %d", c.Editor.Line)
-	case c.Formatter.Enabled && strings.TrimSpace(c.Formatter.Cmd) == "":
-		return errors.New("formatter.cmd: must be set when formatter.enabled is true")
+	case c.Commit.Formatter.Enabled && strings.TrimSpace(c.Commit.Formatter.Cmd) == "":
+		return errors.New("commit.formatter.cmd: must be set when commit.formatter.enabled is true")
 	}
-	switch c.Formatter.OnFailure {
+	switch c.Commit.Formatter.OnFailure {
 	case OnFailureAbort, OnFailureWarn:
 	default:
-		return fmt.Errorf("formatter.on_failure: must be %q or %q, got %q", OnFailureAbort, OnFailureWarn, c.Formatter.OnFailure)
+		return fmt.Errorf("commit.formatter.on_failure: must be %q or %q, got %q", OnFailureAbort, OnFailureWarn, c.Commit.Formatter.OnFailure)
 	}
-	switch c.Commit.VariantTag {
-	case VariantTagOff, VariantTagIndex, VariantTagFraction:
+	switch c.Commit.Numbering {
+	case NumberingOff, NumberingIndex, NumberingFraction:
 	default:
-		return fmt.Errorf("commit.variant_tag: must be %q, %q or %q, got %q",
-			VariantTagOff, VariantTagIndex, VariantTagFraction, c.Commit.VariantTag)
+		return fmt.Errorf("commit.numbering: must be %q, %q or %q, got %q",
+			NumberingOff, NumberingIndex, NumberingFraction, c.Commit.Numbering)
 	}
-	return c.Format.Validate()
+	if err := datefmt.Validate(c.Commit.Date); err != nil {
+		return fmt.Errorf("commit.date: %w", err)
+	}
+	return c.Entry.Validate()
 }
 
 // cleanPath normalises separators, so paths print and compare consistently on Windows.

@@ -17,7 +17,7 @@ import (
 )
 
 // testNow is the parity example from the original scripts: it must map to
-// 2026/06-jun/28-sun.md with the header "# june 28, 2026 (sunday 16:43)".
+// 2026/06-jun/28-sun.md with the header "# June 28, 2026 (Sunday 16:43)".
 // The fixed zone keeps the tests independent of the machine's timezone.
 var testNow = time.Date(2026, 6, 28, 16, 43, 0, 0, time.FixedZone("test", -7*60*60))
 
@@ -26,7 +26,7 @@ func newApp(t *testing.T) (App, string, *run.Fake) {
 	journalDir := t.TempDir()
 	cfgPath := filepath.Join(t.TempDir(), "config.toml")
 	// A TOML literal string, so Windows backslashes are not read as escapes.
-	if err := os.WriteFile(cfgPath, []byte("journal_dir = '"+journalDir+"'\n[formatter]\nenabled = true\n"), 0o644); err != nil {
+	if err := os.WriteFile(cfgPath, []byte("journal_dir = '"+journalDir+"'\n[commit.formatter]\nenabled = true\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	fake := &run.Fake{}
@@ -80,10 +80,10 @@ func TestTodayCreatesAndOpens(t *testing.T) {
 	if err != nil {
 		t.Fatalf("entry not created: %v", err)
 	}
-	if string(body) != "# june 28, 2026 (sunday 16:43)\n\n\n" {
+	if string(body) != "# June 28, 2026 (Sunday 16:43)\n\n\n" {
 		t.Errorf("unexpected entry body: %q", body)
 	}
-	if len(fake.Calls) != 1 || fake.Calls[0].Name != "nvim" {
+	if len(fake.Calls) != 1 || fake.Calls[0].Name != "vi" {
 		t.Fatalf("editor not launched: %v", fake.Calls)
 	}
 	if got := fake.Calls[0].Args; len(got) != 2 || got[0] != "+3" || got[1] != want {
@@ -175,7 +175,7 @@ func TestCommitTouchesOnlyTheNamedFile(t *testing.T) {
 	}
 }
 
-func TestCommitVariantTag(t *testing.T) {
+func TestCommitNumbering(t *testing.T) {
 	cases := []struct {
 		preset  string
 		present []string
@@ -198,7 +198,7 @@ func TestCommitVariantTag(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.preset+" "+strings.Join(tc.present, ",")+" "+tc.file, func(t *testing.T) {
 			app, dir, fake := newApp(t)
-			cfg := "journal_dir = '" + dir + "'\n[commit]\nvariant_tag = \"" + tc.preset + "\"\n"
+			cfg := "journal_dir = '" + dir + "'\n[commit]\nnumbering = \"" + tc.preset + "\"\n"
 			if err := os.WriteFile(app.ConfigPath, []byte(cfg), 0o644); err != nil {
 				t.Fatal(err)
 			}

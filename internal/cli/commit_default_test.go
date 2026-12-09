@@ -225,9 +225,9 @@ func TestCommitMessageFromEditor(t *testing.T) {
 		t.Fatalf("editor ran %d times, want 2", len(edits))
 	}
 	for _, c := range edits {
-		// nvim on a message file: just the file, no +3.
-		if c.Name != "nvim" || len(c.Args) != 1 {
-			t.Errorf("editor call = %v, want nvim <message file>", c)
+		// vi on a message file: just the file, no +3.
+		if c.Name != "vi" || len(c.Args) != 1 {
+			t.Errorf("editor call = %v, want vi <message file>", c)
 		}
 		if _, err := os.Stat(c.Args[0]); !errors.Is(err, os.ErrNotExist) {
 			t.Errorf("message file %s was not removed", c.Args[0])

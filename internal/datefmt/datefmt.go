@@ -28,18 +28,19 @@ func Validate(pattern string) error {
 	return fmt.Errorf("date format %q: %w", pattern, err)
 }
 
-// Format never fails; check patterns with Validate first.
-func Format(pattern string, t time.Time) string {
-	return timefmt.Format(t, pattern)
-}
-
 var (
 	token  = regexp.MustCompile(`(?s)%.|[^%]+`)
 	spaces = regexp.MustCompile(` +`)
 )
 
-// Parse ignores case and runs of spaces, matching what the format transforms do
-// to rendered text. It accepts impossible dates and wrong weekdays; callers
+// Format never fails; check patterns with Validate first. Runs of spaces are
+// collapsed, so %e leaves no double space on single-digit days.
+func Format(pattern string, t time.Time) string {
+	return spaces.ReplaceAllString(timefmt.Format(t, pattern), " ")
+}
+
+// Parse ignores case and runs of spaces, matching what Format and the case
+// settings do to rendered text. It accepts impossible dates and wrong weekdays; callers
 // re-format the result and compare (entry.DateFromPath).
 func Parse(pattern, value string) (time.Time, error) {
 	pattern = token.ReplaceAllStringFunc(pattern, func(s string) string {

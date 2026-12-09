@@ -13,7 +13,7 @@ Opens the entry for <date>.
 
 A past day that has no entry is reported, not created: pass -n to create it,
 or set [open] create_past = true to always create. An entry created for a
-past day gets the [format] header_past header, which by default has no time
+past day gets the [entry] header_past header, which by default has no time
 of day. Entries are never created for a future date.
 
 ```

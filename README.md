@@ -57,7 +57,7 @@ journal help [command]
 ```
 
 Entries are stored as `<journal_dir>/<YYYY>/<MM-mon>/<DD-day>.md`, for example `2026/06-jun/28-sun.md`.
-A new entry starts with a header line (`# june 28, 2026 (sunday 16:43)`) and opens with the cursor on line 3.
+A new entry starts with a header line (`# June 28, 2026 (Sunday 16:43)`) and opens with the cursor on line 3.
 `commit` appends your message to the entry and commits that one file as `YYYY-MM-DD <msg>`, with the date taken from the file's path.
 
 ## Documentation

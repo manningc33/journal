@@ -6,7 +6,6 @@ import (
 	"reflect"
 	"strings"
 	"testing"
-	"time"
 )
 
 func TestLoadMissingFileUsesDefaults(t *testing.T) {
@@ -15,11 +14,11 @@ func TestLoadMissingFileUsesDefaults(t *testing.T) {
 		t.Fatal(err)
 	}
 	// No editor is named: it is resolved from the environment when opened.
-	if cfg.Editor.Cmd != "" || cfg.Editor.Args != nil || cfg.Editor.Line != 3 || cfg.Formatter.Cmd != "markdownlint-cli2" {
+	if cfg.Editor.Cmd != "" || cfg.Editor.Args != nil || cfg.Commit.Formatter.Cmd != "markdownlint-cli2" {
 		t.Errorf("defaults not applied: %+v", cfg)
 	}
-	if cfg.Format.Dir != "%Y/%m-%b" {
-		t.Errorf("default dir format = %q", cfg.Format.Dir)
+	if cfg.Entry.Dir != "%Y/%m-%b" {
+		t.Errorf("default dir format = %q", cfg.Entry.Dir)
 	}
 }
 
@@ -32,8 +31,8 @@ journal_dir = '` + dir + `'
 [editor]
 cmd = "vim"
 
-[formatter]
-enabled = false
+[commit.formatter]
+enabled = true
 `
 	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
 		t.Fatal(err)
@@ -45,11 +44,11 @@ enabled = false
 	if cfg.Editor.Cmd != "vim" {
 		t.Errorf("editor.cmd = %q, want vim", cfg.Editor.Cmd)
 	}
-	if cfg.Formatter.Enabled {
-		t.Error("formatter.enabled should be false")
+	if !cfg.Commit.Formatter.Enabled {
+		t.Error("commit.formatter.enabled should be true")
 	}
 	// Unspecified fields keep their defaults.
-	if cfg.Editor.Line != 3 || cfg.Format.Commit != "%Y-%m-%d" {
+	if cfg.Commit.Formatter.Cmd != "markdownlint-cli2" || cfg.Commit.Date != "%Y-%m-%d" {
 		t.Errorf("defaults clobbered: %+v", cfg)
 	}
 }
@@ -109,9 +108,6 @@ func TestLoadDefaultPathAndHomeExpansion(t *testing.T) {
 	if want := filepath.Join(home, "journal"); cfg.JournalDir != want {
 		t.Errorf("journal_dir = %q, want %q", cfg.JournalDir, want)
 	}
-	if want := filepath.Join(home, ".local", "share", "nvim", "mason", "bin", "markdownlint-cli2"); cfg.Formatter.FallbackPath != want {
-		t.Errorf("fallback_path = %q, want %q", cfg.Formatter.FallbackPath, want)
-	}
 }
 
 func TestLoadRejectsBadFile(t *testing.T) {
@@ -137,20 +133,21 @@ func TestLoadValidates(t *testing.T) {
 		{"unknown top-level key", `journal_dirr = "x"`, "unknown key: journal_dirr"},
 		{"unknown nested key", "[editor]\ncmdd = \"vim\"", "unknown key: editor.cmdd"},
 		{"unknown table reported once", "[formt]\ndir = \"%Y\"\nfile = \"x\"", "unknown key: formt"},
-		{"several unknown keys, sorted", "zeta = 1\nalpha = 2\n[formatter]\nargz = []", "unknown keys: alpha, formatter.argz, zeta"},
+		{"several unknown keys, sorted", "zeta = 1\nalpha = 2\n[commit.formatter]\nargz = []", "unknown keys: alpha, commit.formatter.argz, zeta"},
 		{"blank journal_dir", `journal_dir = "  "`, "journal_dir: must be set"},
 		{"journal_dir from an unset variable", `journal_dir = "$JOURNAL_TEST_UNSET_VAR"`, "journal_dir: must be set"},
-		{"editor line zero", "[editor]\nline = 0", "editor.line: must be 1 or greater, got 0"},
-		{"editor line negative", "[editor]\nline = -4", "editor.line: must be 1 or greater, got -4"},
-		{"unknown on_failure", "[formatter]\non_failure = \"ignore\"", `formatter.on_failure: must be "abort" or "warn", got "ignore"`},
-		{"formatter on with no cmd", "[formatter]\nenabled = true\ncmd = \"\"", "formatter.cmd: must be set when formatter.enabled is true"},
-		{"unknown variant_tag", "[commit]\nvariant_tag = \"count\"", `commit.variant_tag: must be "off", "index" or "fraction", got "count"`},
-		{"empty variant_tag", "[commit]\nvariant_tag = \"\"", `commit.variant_tag: must be "off", "index" or "fraction", got ""`},
-		{"path without a year", "[format]\ndir = \"notes\"", "format.dir and format.file must together contain the year, month and day"},
-		{"name ending in a digit", "[format]\nfile = \"%a-%d.md\"", `format.file: "%a-%d.md" renders names that end in a digit`},
-		{"empty file format", "[format]\nfile = \"\"", "format.file: must not be empty"},
-		{"dir escaping the journal", "[format]\ndir = \"%Y/../..\"", `format.dir: must not contain ".."`},
-		{"absolute dir", "[format]\ndir = \"/%Y/%m-%b\"", "format.dir: must be relative to journal_dir"},
+		{"unknown on_failure", "[commit.formatter]\non_failure = \"ignore\"", `commit.formatter.on_failure: must be "abort" or "warn", got "ignore"`},
+		{"formatter on with no cmd", "[commit.formatter]\nenabled = true\ncmd = \"\"", "commit.formatter.cmd: must be set when commit.formatter.enabled is true"},
+		{"unknown path_case", "[entry]\npath_case = \"upper\"", `entry.path_case: must be "keep" or "lower", got "upper"`},
+		{"removed setting", "[editor]\nline = 3", "unknown key: editor.line"},
+		{"old section name", "[format]\ndir = \"%Y\"", "unknown key: format"},
+		{"unknown numbering", "[commit]\nnumbering = \"count\"", `commit.numbering: must be "off", "index" or "fraction", got "count"`},
+		{"empty numbering", "[commit]\nnumbering = \"\"", `commit.numbering: must be "off", "index" or "fraction", got ""`},
+		{"path without a year", "[entry]\ndir = \"notes\"", "entry.dir and entry.file must together contain the year, month and day"},
+		{"name ending in a digit", "[entry]\nfile = \"%a-%d.md\"", `entry.file: "%a-%d.md" renders names that end in a digit`},
+		{"empty file format", "[entry]\nfile = \"\"", "entry.file: must not be empty"},
+		{"dir escaping the journal", "[entry]\ndir = \"%Y/../..\"", `entry.dir: must not contain ".."`},
+		{"absolute dir", "[entry]\ndir = \"/%Y/%m-%b\"", "entry.dir: must be relative to journal_dir"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -171,12 +168,12 @@ func TestLoadValidates(t *testing.T) {
 
 func TestLoadAcceptsValidVariations(t *testing.T) {
 	cases := map[string]string{
-		"formatter off with no cmd": "[formatter]\nenabled = false\ncmd = \"\"",
-		"empty dir, full name":      "[format]\ndir = \"\"\nfile = \"%Y-%m-%d-%a.md\"",
-		"day of year":               "[format]\ndir = \"%Y\"\nfile = \"%j-%a.md\"",
-		"two digit year":            "[format]\ndir = \"%y/%m\"\nfile = \"%d-%a.md\"",
-		"no extension":              "[format]\nfile = \"%d-%a\"",
-		"transforms off":            "[format.transform]\nlowercase = false\nsqueeze_spaces = false",
+		"formatter off with no cmd": "[commit.formatter]\nenabled = false\ncmd = \"\"",
+		"empty dir, full name":      "[entry]\ndir = \"\"\nfile = \"%Y-%m-%d-%a.md\"",
+		"day of year":               "[entry]\ndir = \"%Y\"\nfile = \"%j-%a.md\"",
+		"two digit year":            "[entry]\ndir = \"%y/%m\"\nfile = \"%d-%a.md\"",
+		"no extension":              "[entry]\nfile = \"%d-%a\"",
+		"case kept":                 "[entry]\npath_case = \"keep\"\nheader_case = \"keep\"",
 	}
 	for name, body := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -206,32 +203,16 @@ func TestLoadEditorArgs(t *testing.T) {
 	}
 }
 
-func TestRenderHeaderMatchesExample(t *testing.T) {
-	f := Defaults().Format
-	d := time.Date(2026, 6, 28, 16, 43, 0, 0, time.UTC)
-	if got := f.Render(f.Header, d); got != "# june 28, 2026 (sunday 16:43)" {
-		t.Errorf("header = %q", got)
-	}
-}
-
-func TestRenderSqueezesSinglDigitDay(t *testing.T) {
-	f := Defaults().Format
-	d := time.Date(2026, 6, 7, 9, 5, 0, 0, time.UTC) // single-digit day -> %e pads with a space
-	if got := f.Render(f.Header, d); got != "# june 7, 2026 (sunday 09:05)" {
-		t.Errorf("header = %q (spaces not squeezed?)", got)
-	}
-}
-
 func TestLoadRejectsBadFormats(t *testing.T) {
 	cases := map[string]string{
-		`dir = "%Y/%q"`:    `format.dir: date format "%Y/%q": unexpected format "%q"`,
-		`file = "%d.md%"`:  `format.file: date format "%d.md%": stray "%"`,
-		`header = "# %-d"`: `format.header: date format "# %-d": unexpected format "%-"`,
-		`commit = "%Y-%E"`: `format.commit: date format "%Y-%E": unexpected format "%E"`,
+		"[entry]\ndir = \"%Y/%q\"":    `entry.dir: date format "%Y/%q": unexpected format "%q"`,
+		"[entry]\nfile = \"%d.md%\"":  `entry.file: date format "%d.md%": stray "%"`,
+		"[entry]\nheader = \"# %-d\"": `entry.header: date format "# %-d": unexpected format "%-"`,
+		"[commit]\ndate = \"%Y-%E\"":  `commit.date: date format "%Y-%E": unexpected format "%E"`,
 	}
 	for line, want := range cases {
 		path := filepath.Join(t.TempDir(), "config.toml")
-		if err := os.WriteFile(path, []byte("[format]\n"+line+"\n"), 0o644); err != nil {
+		if err := os.WriteFile(path, []byte(line+"\n"), 0o644); err != nil {
 			t.Fatal(err)
 		}
 		_, err := Load(path, os.Getenv)
@@ -241,21 +222,13 @@ func TestLoadRejectsBadFormats(t *testing.T) {
 	}
 }
 
-func TestRenderKeepsLiterals(t *testing.T) {
-	f := Defaults().Format
-	d := time.Date(2026, 6, 28, 16, 43, 0, 0, time.UTC)
-	if got := f.Render("# Day 1 of %Y, Monday notes", d); got != "# day 1 of 2026, monday notes" {
-		t.Errorf("header = %q", got)
-	}
-}
-
 func TestExampleConfigLoads(t *testing.T) {
 	cfg, err := Load("config.example.toml", os.Getenv)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.Commit.VariantTag != VariantTagOff || cfg.Commit.VariantTag != Defaults().Commit.VariantTag {
-		t.Errorf("example variant_tag = %q, want the default %q", cfg.Commit.VariantTag, VariantTagOff)
+	if cfg.Commit.Numbering != NumberingOff || cfg.Commit.Numbering != Defaults().Commit.Numbering {
+		t.Errorf("example numbering = %q, want the default %q", cfg.Commit.Numbering, NumberingOff)
 	}
 }
 
@@ -283,22 +256,24 @@ func TestTOMLRoundTrips(t *testing.T) {
 	noEnv := func(string) string { return "" }
 	custom := Defaults()
 	custom.JournalDir = filepath.Clean(`/srv/my "notes"`)
-	custom.Editor = EditorConfig{Cmd: "code", Args: []string{"--wait", "--goto", "{file}:{line}"}, Line: 7}
-	custom.Formatter = FormatterConfig{Enabled: false, Cmd: "", Args: []string{}, FallbackPath: "", OnFailure: OnFailureWarn}
-	custom.Format.Header = "# %A\t%F"
-	custom.Format.Transform = TransformConfig{}
-	custom.Format.HeaderPast = "# %F"
+	custom.Editor = EditorConfig{Cmd: "code", Args: []string{"--wait", "--goto", "{file}:{line}"}}
+	custom.Entry.Header = "# %A\t%F"
+	custom.Entry.HeaderPast = "# %F"
+	custom.Entry.PathCase, custom.Entry.HeaderCase = "keep", "lower"
 	custom.Open.CreatePast = true
-	custom.Commit = CommitConfig{AppendFormat: "\n---\n{message}\n", VariantTag: VariantTagFraction}
+	custom.Commit = CommitConfig{
+		Date:      "%F:",
+		Append:    "\n---\n{message}\n",
+		Numbering: NumberingFraction,
+		Formatter: FormatterConfig{Enabled: false, Cmd: "", Args: []string{}, OnFailure: OnFailureWarn},
+	}
 
 	noArgs := Defaults()
 	noArgs.JournalDir = filepath.Clean("/srv/notes")
-	noArgs.Formatter.FallbackPath = ""
 	noArgs.Editor.Args = []string{}
 
 	plain := Defaults()
 	plain.JournalDir = filepath.Clean("/srv/notes")
-	plain.Formatter.FallbackPath = filepath.Clean("/opt/lint")
 
 	for name, want := range map[string]Config{"defaults": plain, "custom": custom, "empty args": noArgs} {
 		t.Run(name, func(t *testing.T) {
@@ -317,9 +292,11 @@ func TestTOMLRoundTrips(t *testing.T) {
 	}
 }
 
-func TestLoadCleansPaths(t *testing.T) {
+func TestLoadCleansAndExpandsPaths(t *testing.T) {
+	home := t.TempDir()
+	setHome(t, home)
 	path := filepath.Join(t.TempDir(), "config.toml")
-	body := "journal_dir = \"/srv//notes/./journal/\"\n[formatter]\nfallback_path = \"/opt/bin/../lint\"\n"
+	body := "journal_dir = \"/srv//notes/./journal/\"\n[commit.formatter]\ncmd = \"~/bin/fmtr\"\n"
 	if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -330,7 +307,7 @@ func TestLoadCleansPaths(t *testing.T) {
 	if want := filepath.FromSlash("/srv/notes/journal"); cfg.JournalDir != want {
 		t.Errorf("journal_dir = %q, want %q", cfg.JournalDir, want)
 	}
-	if want := filepath.FromSlash("/opt/lint"); cfg.Formatter.FallbackPath != want {
-		t.Errorf("fallback_path = %q, want %q", cfg.Formatter.FallbackPath, want)
+	if want := filepath.Join(home, "bin", "fmtr"); cfg.Commit.Formatter.Cmd != want {
+		t.Errorf("commit.formatter.cmd = %q, want %q", cfg.Commit.Formatter.Cmd, want)
 	}
 }

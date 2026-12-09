@@ -13,8 +13,11 @@ import (
 	"github.com/manningc33/journal/internal/run"
 )
 
-// Fallback is what the original today.sh ran.
-const Fallback = "nvim"
+// Fallback is on nearly every Unix system, and is what git falls back to.
+const Fallback = "vi"
+
+// A new entry is a header and a blank line, so writing starts on line 3.
+const cursorLine = 3
 
 // plusLine lists editors (by base name) that open at line N when given +N.
 var plusLine = map[string]bool{
@@ -54,7 +57,7 @@ func Command(cfg config.EditorConfig, getenv func(string) string, file string) (
 	if tmpl == nil && plusLine[baseName(name)] {
 		tmpl = []string{"+{line}"}
 	}
-	return name, append(args, fill(tmpl, cfg.Line, file)...), nil
+	return name, append(args, fill(tmpl, cursorLine, file)...), nil
 }
 
 // PlainCommand is Command without the cursor line: explicit args see {line} as 1.
