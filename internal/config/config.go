@@ -22,6 +22,7 @@ type Config struct {
 	Editor     EditorConfig    `toml:"editor"`
 	Formatter  FormatterConfig `toml:"formatter"`
 	Format     FormatConfig    `toml:"format"`
+	Open       OpenConfig      `toml:"open"`
 	Commit     CommitConfig    `toml:"commit"`
 	Update     UpdateConfig    `toml:"update"`
 }
@@ -49,6 +50,11 @@ const (
 	OnFailureAbort = "abort" // restore the entry, commit nothing
 	OnFailureWarn  = "warn"  // commit the entry as the formatter left it
 )
+
+type OpenConfig struct {
+	// Whether `open` creates a missing entry for a past day without -n.
+	CreatePast bool `toml:"create_past"`
+}
 
 // FormatConfig is the [format] table. It is defined in entry, which owns the
 // date<->path layout.

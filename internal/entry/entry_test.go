@@ -22,9 +22,12 @@ func TestForLayout(t *testing.T) {
 
 func TestNewContents(t *testing.T) {
 	f := DefaultFormat()
-	got := For("/root", date(), f).NewContents(f)
-	if want := "# june 28, 2026 (sunday 16:43)\n\n\n"; got != want {
+	e := For("/root", date(), f)
+	if got, want := e.NewContents(f, false), "# june 28, 2026 (sunday 16:43)\n\n\n"; got != want {
 		t.Errorf("contents = %q, want %q", got, want)
+	}
+	if got, want := e.NewContents(f, true), "# june 28, 2026 (sunday)\n\n\n"; got != want {
+		t.Errorf("past contents = %q, want %q", got, want)
 	}
 }
 

@@ -26,8 +26,12 @@ func For(root string, date time.Time, f Format) Entry {
 }
 
 // Header plus two blank lines: the cursor opens on line 3.
-func (e Entry) NewContents(f Format) string {
-	return f.Render(f.Header, e.Date) + "\n\n\n"
+func (e Entry) NewContents(f Format, past bool) string {
+	header := f.Header
+	if past {
+		header = f.HeaderPast
+	}
+	return f.Render(header, e.Date) + "\n\n\n"
 }
 
 // DateFromPath validates the path by re-deriving it from the parsed date and

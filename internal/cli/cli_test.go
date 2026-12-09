@@ -111,32 +111,6 @@ func TestTodayKeepsExistingEntry(t *testing.T) {
 	}
 }
 
-func TestTodayOffsetSelectsPastDay(t *testing.T) {
-	app, dir, _ := newApp(t)
-	if err := app.Run(context.Background(), []string{"today", "-1"}); err != nil {
-		t.Fatal(err)
-	}
-	want := filepath.Join(dir, "2026", "06-jun", "27-sat.md")
-	body, err := os.ReadFile(want)
-	if err != nil {
-		t.Fatalf("yesterday's entry not created: %v", err)
-	}
-	if string(body) != "# june 27, 2026 (saturday 16:43)\n\n\n" {
-		t.Errorf("unexpected entry body: %q", body)
-	}
-}
-
-func TestTodayOffsetCrossesMonthAndYear(t *testing.T) {
-	app, dir, _ := newApp(t)
-	app.Now = func() time.Time { return time.Date(2027, 1, 1, 0, 5, 0, 0, time.UTC) }
-	if err := app.Run(context.Background(), []string{"today", "-1"}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := os.Stat(filepath.Join(dir, "2026", "12-dec", "31-thu.md")); err != nil {
-		t.Errorf("entry for the previous year not created: %v", err)
-	}
-}
-
 func TestTodayNewCreatesVariants(t *testing.T) {
 	app, dir, fake := newApp(t)
 	for _, args := range [][]string{{"today"}, {"today", "-n"}, {"today", "-n"}} {

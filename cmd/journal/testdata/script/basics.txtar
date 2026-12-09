@@ -6,7 +6,7 @@ stdout '^  commit '
 ! stderr .
 
 exec journal help today
-stdout 'journal today \[-N\] \[-n\]'
+stdout 'journal today \[-n\]'
 
 exec journal version
 stdout '^dev$'

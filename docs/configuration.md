@@ -35,6 +35,17 @@ The editor is the first of these that is set:
 
 `$VISUAL` and `$EDITOR` may include arguments, such as `code --wait`.
 
+## Past and future days
+
+`journal open <date>` opens the entry for a past day.
+If that day has no entry, it says so and creates nothing, so looking back through the journal never leaves empty files behind.
+To create the entry, add `-n`; to always create, set `create_past = true` under `[open]`.
+
+An entry created for a past day gets the `header_past` header, which by default has no time of day: `# june 27, 2026 (saturday)`.
+If you change `header`, change `header_past` to match.
+
+Entries are never created for a future date.
+
 ## Formatter
 
 Formatting is optional and off by default.

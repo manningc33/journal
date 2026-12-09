@@ -46,7 +46,7 @@ exec git -C journal log --format=%s
 cmp stdout want-log.txt
 
 # Outside a git repository nothing is touched.
-exec journal today -1
+exec journal open -1 -n
 env JOURNAL_CONFIG=$WORK/plain.toml
 mkdir plain/2026/06-jun
 cp journal/2026/06-jun/27-sat.md plain/2026/06-jun/27-sat.md

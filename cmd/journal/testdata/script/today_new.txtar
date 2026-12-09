@@ -8,7 +8,7 @@ cmp journal/2026/06-jun/28-sun3.md want-entry.md
 cmpenv editor.log want-editor.log
 
 # -n on a day with no entry yet creates the canonical one.
-exec journal today -n -1
+exec journal open -1 -n
 exists journal/2026/06-jun/27-sat.md
 ! exists journal/2026/06-jun/27-sat2.md
 
