@@ -21,5 +21,5 @@ stderr '^error: unknown command "frobnicate" for "journal"$'
 -- config.toml --
 journal_dir = "$WORK/journal"
 
-[linter]
+[formatter]
 enabled = false

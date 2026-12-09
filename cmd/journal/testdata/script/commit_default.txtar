@@ -56,7 +56,7 @@ stderr '^error: no entry for today \(.*29-mon.md\); run .journal today. first$'
 -- config.toml --
 journal_dir = "$WORK/journal"
 
-[linter]
+[formatter]
 enabled = false
 -- want-one.md --
 # june 28, 2026 (sunday 16:43)

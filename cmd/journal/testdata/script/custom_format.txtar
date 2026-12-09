@@ -25,7 +25,7 @@ stdout '^2026-06-07 padded$'
 -- config.toml --
 journal_dir = "$WORK/journal"
 
-[linter]
+[formatter]
 enabled = false
 
 [format]
@@ -36,7 +36,7 @@ commit = "Entry 1 on %d/%m/%Y:"
 -- verbatim.toml --
 journal_dir = "$WORK/verbatim"
 
-[linter]
+[formatter]
 enabled = false
 
 [format]

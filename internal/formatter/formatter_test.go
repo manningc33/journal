@@ -1,4 +1,4 @@
-package linter
+package formatter
 
 import (
 	"context"
@@ -12,10 +12,10 @@ import (
 	"github.com/manningc33/journal/internal/run"
 )
 
-func TestLintDisabledIsNoop(t *testing.T) {
+func TestRunDisabledIsNoop(t *testing.T) {
 	fake := &run.Fake{}
-	cfg := config.LinterConfig{Enabled: false}
-	if err := Lint(context.Background(), io.Discard, fake, cfg, "x.md"); err != nil {
+	cfg := config.FormatterConfig{Enabled: false}
+	if err := Run(context.Background(), io.Discard, fake, cfg, "x.md"); err != nil {
 		t.Fatal(err)
 	}
 	if len(fake.Calls) != 0 {
@@ -23,10 +23,10 @@ func TestLintDisabledIsNoop(t *testing.T) {
 	}
 }
 
-func TestLintRunsWhenFound(t *testing.T) {
+func TestRunRunsWhenFound(t *testing.T) {
 	fake := &run.Fake{}
-	cfg := config.LinterConfig{Enabled: true, Cmd: "markdownlint-cli2", Args: []string{"--fix"}}
-	if err := Lint(context.Background(), io.Discard, fake, cfg, "x.md"); err != nil {
+	cfg := config.FormatterConfig{Enabled: true, Cmd: "markdownlint-cli2", Args: []string{"--fix"}}
+	if err := Run(context.Background(), io.Discard, fake, cfg, "x.md"); err != nil {
 		t.Fatal(err)
 	}
 	if len(fake.Calls) != 1 {
@@ -38,37 +38,37 @@ func TestLintRunsWhenFound(t *testing.T) {
 	}
 }
 
-func TestLintSkipsWhenMissing(t *testing.T) {
+func TestRunSkipsWhenMissing(t *testing.T) {
 	fake := &run.Fake{NotFound: map[string]bool{"markdownlint-cli2": true}}
-	cfg := config.LinterConfig{Enabled: true, Cmd: "markdownlint-cli2", FallbackPath: "/nonexistent/bin"}
+	cfg := config.FormatterConfig{Enabled: true, Cmd: "markdownlint-cli2", FallbackPath: "/nonexistent/bin"}
 	var buf strings.Builder
-	if err := Lint(context.Background(), &buf, fake, cfg, "x.md"); err != nil {
+	if err := Run(context.Background(), &buf, fake, cfg, "x.md"); err != nil {
 		t.Fatal(err)
 	}
 	if len(fake.Calls) != 0 {
-		t.Errorf("expected lint skipped, got calls %v", fake.Calls)
+		t.Errorf("expected formatting skipped, got calls %v", fake.Calls)
 	}
-	if !strings.Contains(buf.String(), "skipping lint") {
+	if !strings.Contains(buf.String(), "skipping formatting") {
 		t.Errorf("expected warning, got %q", buf.String())
 	}
 }
 
 func TestFind(t *testing.T) {
-	fallback := filepath.Join(t.TempDir(), "lint")
+	fallback := filepath.Join(t.TempDir(), "fmtr")
 	if err := os.WriteFile(fallback, nil, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	cfg := config.LinterConfig{Enabled: true, Cmd: "lint", FallbackPath: fallback}
+	cfg := config.FormatterConfig{Enabled: true, Cmd: "fmtr", FallbackPath: fallback}
 
-	if path, fb, ok := Find(&run.Fake{}, cfg); !ok || fb || path != "/fake/bin/lint" {
+	if path, fb, ok := Find(&run.Fake{}, cfg); !ok || fb || path != "/fake/bin/fmtr" {
 		t.Errorf("on PATH: %q, %v, %v", path, fb, ok)
 	}
-	missing := &run.Fake{NotFound: map[string]bool{"lint": true}}
+	missing := &run.Fake{NotFound: map[string]bool{"fmtr": true}}
 	if path, fb, ok := Find(missing, cfg); !ok || !fb || path != fallback {
 		t.Errorf("fallback: %q, %v, %v", path, fb, ok)
 	}
 	cfg.FallbackPath = filepath.Join(t.TempDir(), "gone")
 	if _, _, ok := Find(missing, cfg); ok {
-		t.Error("found a linter that is nowhere")
+		t.Error("found a formatter that is nowhere")
 	}
 }

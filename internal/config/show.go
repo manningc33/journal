@@ -15,9 +15,3 @@ func (c Config) TOML() string {
 	_ = enc.Encode(c)
 	return b.String()
 }
-
-func tomlLine(key, value string) string {
-	var b strings.Builder
-	_ = toml.NewEncoder(&b).Encode(map[string]string{key: value})
-	return strings.TrimSuffix(b.String(), "\n")
-}

@@ -1,12 +1,26 @@
 package cli
 
 import (
+	"bytes"
 	"context"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/manningc33/journal/internal/run"
 )
+
+func freshApp(t *testing.T) (app App, cfgPath string, out *bytes.Buffer, fake *run.Fake) {
+	t.Helper()
+	cfgPath = filepath.Join(t.TempDir(), "conf", "journal", "config.toml")
+	out = &bytes.Buffer{}
+	fake = &run.Fake{}
+	app = App{Out: out, Err: out, Runner: fake, ConfigPath: cfgPath, Now: func() time.Time { return testNow }}
+	return app, cfgPath, out, fake
+}
 
 func writeConfig(t *testing.T, path, body string) {
 	t.Helper()
@@ -19,12 +33,15 @@ func writeConfig(t *testing.T, path, body string) {
 }
 
 func TestDoctorHealthy(t *testing.T) {
-	app, cfgPath, out, _ := freshApp(t)
+	app, cfgPath, out, fake := freshApp(t)
 	dir := t.TempDir()
-	if err := app.Run(context.Background(), []string{"init", dir}); err != nil {
-		t.Fatal(err)
+	writeConfig(t, cfgPath, "journal_dir = '"+dir+"'\n")
+	fake.Handler = func(c run.Call) ([]byte, error) {
+		if slices.Contains(c.Args, "--is-inside-work-tree") {
+			return []byte("true\n"), nil
+		}
+		return nil, nil
 	}
-	out.Reset()
 	if err := app.Run(context.Background(), []string{"doctor"}); err != nil {
 		t.Fatalf("doctor failed: %v\n%s", err, out)
 	}
@@ -34,7 +51,7 @@ func TestDoctorHealthy(t *testing.T) {
 		"✓ journal dir: " + dir + "\n" +
 		"✓ git repository: " + dir + "\n" +
 		"✓ editor: nvim (the fallback, since the config, $VISUAL and $EDITOR name none)\n" +
-		"✓ linter: markdownlint-cli2 (found on PATH)\n"
+		"✓ formatter: disabled\n"
 	if out.String() != want {
 		t.Errorf("output =\n%s\nwant\n%s", out, want)
 	}
@@ -55,7 +72,7 @@ func TestDoctorWithoutConfigUsesDefaults(t *testing.T) {
 	}
 	for _, want := range []string{
 		"✓ config: " + cfgPath + " not found, using the defaults\n",
-		"✗ journal dir: " + filepath.Join(home, "journal") + " does not exist (run `journal init`)\n",
+		"✗ journal dir: " + filepath.Join(home, "journal") + " does not exist (run `git init " + filepath.Join(home, "journal") + "`)\n",
 		"! git repository: not checked, the journal dir is missing\n",
 	} {
 		if !strings.Contains(out.String(), want) {
@@ -67,7 +84,7 @@ func TestDoctorWithoutConfigUsesDefaults(t *testing.T) {
 func TestDoctorBrokenSetup(t *testing.T) {
 	app, cfgPath, out, fake := freshApp(t)
 	dir := t.TempDir()
-	writeConfig(t, cfgPath, "journal_dir = '"+dir+"'\n[editor]\ncmd = 'no-such-editor'\n[linter]\nfallback_path = ''\n")
+	writeConfig(t, cfgPath, "journal_dir = '"+dir+"'\n[editor]\ncmd = 'no-such-editor'\n[formatter]\nenabled = true\nfallback_path = ''\n")
 	fake.NotFound = map[string]bool{"no-such-editor": true, "markdownlint-cli2": true}
 	app.Getenv = func(string) string { return "" }
 
@@ -81,7 +98,7 @@ func TestDoctorBrokenSetup(t *testing.T) {
 		"✓ journal dir: " + dir + "\n" +
 		"✗ git repository: " + dir + " is not a git repository (run `git init` there first)\n" +
 		"✗ editor: no-such-editor (from the config) not found on PATH\n" +
-		"! linter: markdownlint-cli2 not found on PATH or at the fallback path; commit will skip linting\n"
+		"! formatter: markdownlint-cli2 not found on PATH or at the fallback path; commit will skip formatting\n"
 	if out.String() != want {
 		t.Errorf("output =\n%s\nwant\n%s", out, want)
 	}
@@ -103,7 +120,7 @@ func TestDoctorBrokenConfig(t *testing.T) {
 		"! journal dir: not checked, the config does not load\n" +
 		"! git repository: not checked, the config does not load\n" +
 		"! editor: not checked, the config does not load\n" +
-		"! linter: not checked, the config does not load\n"
+		"! formatter: not checked, the config does not load\n"
 	if out.String() != want {
 		t.Errorf("output =\n%s\nwant\n%s", out, want)
 	}
@@ -133,17 +150,17 @@ func TestDoctorEditorSources(t *testing.T) {
 	}
 }
 
-func TestDoctorLinterStates(t *testing.T) {
+func TestDoctorFormatterStates(t *testing.T) {
 	fallback := filepath.Join(t.TempDir(), "markdownlint-cli2")
 	if err := os.WriteFile(fallback, nil, 0o755); err != nil {
 		t.Fatal(err)
 	}
 	cases := []struct {
-		name, linter, want string
-		missing            bool
+		name, formatter, want string
+		missing               bool
 	}{
-		{"disabled", "enabled = false", "✓ linter: disabled\n", false},
-		{"fallback", "fallback_path = '" + fallback + "'", "✓ linter: markdownlint-cli2 (at the fallback path " + fallback + ")\n", true},
+		{"disabled by default", "", "✓ formatter: disabled\n", false},
+		{"fallback", "enabled = true\nfallback_path = '" + fallback + "'", "✓ formatter: markdownlint-cli2 (at the fallback path " + fallback + ")\n", true},
 		{"journal dir is a file", "", "", false},
 	}
 	for _, tc := range cases {
@@ -154,7 +171,7 @@ func TestDoctorLinterStates(t *testing.T) {
 				dir = fallback
 				tc.want = "✗ journal dir: " + fallback + " is not a directory\n"
 			}
-			writeConfig(t, cfgPath, "journal_dir = '"+dir+"'\n[linter]\n"+tc.linter+"\n")
+			writeConfig(t, cfgPath, "journal_dir = '"+dir+"'\n[formatter]\n"+tc.formatter+"\n")
 			if tc.missing {
 				fake.NotFound = map[string]bool{"markdownlint-cli2": true}
 			}

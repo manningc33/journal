@@ -206,39 +206,6 @@ func (r ctxRecorder) Capture(ctx context.Context, name string, args ...string) (
 	return r.Fake.Capture(ctx, name, args...)
 }
 
-func TestInit(t *testing.T) {
-	ctx := context.Background()
-
-	// Already inside a work tree: nothing to do.
-	f := inRepo.fake()
-	if created, err := Init(ctx, f, "/repo"); err != nil || created {
-		t.Errorf("Init inside a repo = %v, %v; want false, nil", created, err)
-	}
-	if got := subcommands(f); !slices.Equal(got, []string{"rev-parse"}) {
-		t.Errorf("git calls = %v", got)
-	}
-
-	// Not a repository yet.
-	f = git{"rev-parse": {out: "fatal: not a git repository", err: errors.New("exit status 128")}}.fake()
-	if created, err := Init(ctx, f, "/repo"); err != nil || !created {
-		t.Errorf("Init outside a repo = %v, %v; want true, nil", created, err)
-	}
-	if got := f.Calls[1].Args; !slices.Equal(got, []string{"-C", "/repo", "init", "-q"}) {
-		t.Errorf("init call = %v", got)
-	}
-
-	f = git{"rev-parse": {err: errors.New("exit status 128")}, "init": {out: "denied", err: errors.New("exit status 1")}}.fake()
-	if _, err := Init(ctx, f, "/repo"); err == nil || !strings.Contains(err.Error(), "git init: exit status 1: denied") {
-		t.Errorf("Init error = %v", err)
-	}
-
-	f = inRepo.fake()
-	f.NotFound = map[string]bool{"git": true}
-	if _, err := Init(ctx, f, "/repo"); err == nil || !strings.Contains(err.Error(), "git not found on PATH") || len(f.Calls) != 0 {
-		t.Errorf("Init without git = %v, calls %v", err, f.Calls)
-	}
-}
-
 func TestChanged(t *testing.T) {
 	ctx := context.Background()
 	for out, want := range map[string]bool{"": false, "\n": false, "?? a.md\n": true, " M a.md\n": true, "A  a.md\n": true} {

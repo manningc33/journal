@@ -32,7 +32,6 @@ func TestHelpGolden(t *testing.T) {
 		"today":  {"today", "--help"},
 		"commit": {"commit", "--help"},
 		"open":   {"open", "--help"},
-		"init":   {"init", "--help"},
 		"doctor": {"doctor", "--help"},
 		"config": {"config", "--help"},
 		"update": {"update", "--help"},

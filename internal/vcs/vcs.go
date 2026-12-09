@@ -30,21 +30,6 @@ func Open(ctx context.Context, r run.Runner, dir string) (*Repo, error) {
 	return g, nil
 }
 
-// Init does nothing when dir is already inside a work tree.
-func Init(ctx context.Context, r run.Runner, dir string) (created bool, err error) {
-	if _, err := r.LookPath("git"); err != nil {
-		return false, fmt.Errorf("git not found on PATH: %w", err)
-	}
-	g := &Repo{r: r, dir: dir}
-	if out, err := g.git(ctx, "rev-parse", "--is-inside-work-tree"); err == nil && strings.TrimSpace(string(out)) == "true" {
-		return false, nil
-	}
-	if out, err := g.git(ctx, "init", "-q"); err != nil {
-		return false, fmt.Errorf("git init: %w: %s", err, out)
-	}
-	return true, nil
-}
-
 // Root is "" if git cannot say.
 func (g *Repo) Root(ctx context.Context) string {
 	out, err := g.git(ctx, "rev-parse", "--show-toplevel")

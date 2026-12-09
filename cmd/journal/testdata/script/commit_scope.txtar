@@ -50,7 +50,7 @@ stdout '^staged.txt$'
 -- config.toml --
 journal_dir = "$WORK/journal"
 
-[linter]
+[formatter]
 enabled = false
 -- staged.txt --
 staged by the user

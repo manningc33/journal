@@ -48,9 +48,9 @@ stderr 'format.file: must not contain a path separator'
 env JOURNAL_CONFIG=$WORK/line.toml
 ! exec journal today
 stderr 'editor.line: must be 1 or greater, got 0'
-env JOURNAL_CONFIG=$WORK/linter.toml
+env JOURNAL_CONFIG=$WORK/formatter.toml
 ! exec journal today
-stderr 'linter.cmd: must be set when linter.enabled is true'
+stderr 'formatter.cmd: must be set when formatter.enabled is true'
 env JOURNAL_CONFIG=$WORK/no-dir.toml
 ! exec journal today
 stderr 'journal_dir: must be set'
@@ -90,10 +90,11 @@ journal_dir = "$WORK/bad"
 
 [editor]
 line = 0
--- linter.toml --
+-- formatter.toml --
 journal_dir = "$WORK/bad"
 
-[linter]
+[formatter]
+enabled = true
 cmd = ""
 -- no-dir.toml --
 journal_dir = ""

@@ -5,19 +5,20 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 
 	"github.com/spf13/cobra"
 
 	"github.com/manningc33/journal/internal/config"
 	"github.com/manningc33/journal/internal/editor"
-	"github.com/manningc33/journal/internal/linter"
+	"github.com/manningc33/journal/internal/formatter"
 	"github.com/manningc33/journal/internal/vcs"
 )
 
 func newDoctorCmd(a App) *cobra.Command {
 	return &cobra.Command{
 		Use:   "doctor",
-		Short: "Check that the config, journal directory, git, editor and linter are in order",
+		Short: "Check that the config, journal directory, git, editor and formatter are in order",
 		Long: `Checks the setup and prints one line per check:
 
   ✓  fine
@@ -91,7 +92,7 @@ func (a App) doctor(ctx context.Context) error {
 	}
 
 	if cfgErr != nil {
-		for _, name := range []string{"journal dir", "git repository", "editor", "linter"} {
+		for _, name := range []string{"journal dir", "git repository", "editor", "formatter"} {
 			r.warn(name, "not checked, the config does not load")
 		}
 		return r.result()
@@ -100,7 +101,7 @@ func (a App) doctor(ctx context.Context) error {
 	dirOK := false
 	switch info, err := os.Stat(cfg.JournalDir); {
 	case errors.Is(err, os.ErrNotExist):
-		r.fail("journal dir", "%s does not exist (run `journal init`)", cfg.JournalDir)
+		r.fail("journal dir", "%s does not exist (run `git init %s`)", cfg.JournalDir, cfg.JournalDir)
 	case err != nil:
 		r.fail("journal dir", "%v", err)
 	case !info.IsDir():
@@ -126,7 +127,7 @@ func (a App) doctor(ctx context.Context) error {
 	}
 
 	a.checkEditor(r, cfg.Editor)
-	a.checkLinter(r, cfg.Linter)
+	a.checkFormatter(r, cfg.Formatter)
 	return r.result()
 }
 
@@ -149,19 +150,19 @@ func (a App) checkEditor(r *report, cfg config.EditorConfig) {
 	r.ok("editor", "%s (%s)", name, from)
 }
 
-func (a App) checkLinter(r *report, cfg config.LinterConfig) {
+func (a App) checkFormatter(r *report, cfg config.FormatterConfig) {
 	if !cfg.Enabled {
-		r.ok("linter", "disabled")
+		r.ok("formatter", "disabled")
 		return
 	}
-	path, fallback, ok := linter.Find(a.Runner, cfg)
+	path, fallback, ok := formatter.Find(a.Runner, cfg)
 	switch {
 	case !ok:
-		r.warn("linter", "%s not found on PATH or at the fallback path; commit will skip linting", cfg.Cmd)
+		r.warn("formatter", "%s not found on PATH or at the fallback path; commit will skip formatting", cfg.Cmd)
 	case fallback:
-		r.ok("linter", "%s (at the fallback path %s)", cfg.Cmd, path)
+		r.ok("formatter", "%s (at the fallback path %s)", cfg.Cmd, path)
 	default:
-		r.ok("linter", "%s (found on PATH)", cfg.Cmd)
+		r.ok("formatter", "%s (found on PATH)", cfg.Cmd)
 	}
 }
 
@@ -173,4 +174,29 @@ func (r *report) result() error {
 		return errors.New("1 check failed")
 	}
 	return fmt.Errorf("%d checks failed", r.failed)
+}
+
+func (a App) parentRepo(ctx context.Context, dir string) string {
+	repo, err := vcs.Open(ctx, a.Runner, dir)
+	if err != nil {
+		return ""
+	}
+	root := repo.Root(ctx)
+	if root == "" || samePath(root, dir) {
+		return ""
+	}
+	return root
+}
+
+func samePath(a, b string) bool {
+	clean := func(p string) string {
+		if abs, err := filepath.Abs(p); err == nil {
+			p = abs
+		}
+		if resolved, err := filepath.EvalSymlinks(p); err == nil {
+			p = resolved
+		}
+		return filepath.Clean(p)
+	}
+	return clean(a) == clean(b)
 }
