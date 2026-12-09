@@ -8,7 +8,7 @@ The build commands, architecture and testing guide are in `docs/development.md`,
 
 ## Rules
 
-- **Parity.** Any change to default formatting must keep the original scripts' output: entry `2026/06-jun/28-sun.md`, header `# june 28, 2026 (sunday 16:43)`, commit message `2026-06-28 <msg>`.
+- **Parity.** Any change to default formatting must keep the original scripts' output (the formatter, off by default, is the one deliberate departure): entry `2026/06-jun/28-sun.md`, header `# june 28, 2026 (sunday 16:43)`, commit message `2026-06-28 <msg>`.
   Tests in `config`/`entry`/`datefmt` assert this exact output - update them deliberately, not to make red go green.
 - **External commands** go through `run.Runner`, never `os/exec` directly outside `internal/run`.
 - **`commit`** must derive its date from the path (validated), commit exactly one entry, and mutate the file only after validation succeeds.
@@ -16,7 +16,7 @@ The build commands, architecture and testing guide are in `docs/development.md`,
   Any failure after the append must restore the file's original bytes and leave the index as it was, so a rerun appends the message once.
   The message, when it comes from the editor, is read before the append.
   Add a case to `commit_scope.txtar` or `commit_retry.txtar` when touching this.
-- **`init` and `config edit`** never overwrite an existing config, and `init` never re-initializes a repository.
+- **`config edit`** never overwrites an existing config.
 - **Generated files.** Never edit `docs/cli` by hand; it is generated from the command help.
 - **Docs.** User-facing behavior is documented in command help, and settings in `config.example.toml`; the hand-written docs link to those instead of repeating them.
   Keep `docs/development.md` current when a package's role changes.

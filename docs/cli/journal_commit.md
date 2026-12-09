@@ -1,11 +1,14 @@
 ## journal commit
 
-Append a message to an entry, lint it and git-commit it
+Append a message to an entry and git-commit it
 
 ### Synopsis
 
-Appends <message> to the entry, lints it, and commits it with the date
-taken from the file's path.
+Appends <message> to the entry and commits it with the date taken from the
+file's path.
+
+Formatting is optional: with [formatter] enabled in the config, the entry is
+run through the formatter before it is committed.
 
 Both arguments are optional:
   - With no file, today's entry is committed. If today has several entries,
@@ -20,7 +23,7 @@ message with a dash and no file, put -- first: journal commit -- -5 pushups
 
 Only that one file is committed: other entries for the same day and anything
 else staged or modified in the journal repository are left as they are.
-If linting or the commit fails, the entry is restored, so the command can be
+If formatting or the commit fails, the entry is restored, so the command can be
 run again.
 
 ```

@@ -2,6 +2,7 @@
 
 `journal` is a Go rewrite of two Bash scripts, `today.sh` and `jcommit.sh`.
 Their on-disk layout and formatting (entry path, header line, commit message) were deliberate, and the defaults reproduce them byte for byte.
+The one deliberate departure is that formatting the entry on `commit` is optional and off by default.
 
 ## Building and checking
 
@@ -42,7 +43,7 @@ internal/config    TOML config over built-in defaults, and all validation
 internal/entry     date <-> path mapping, owner of the [format] settings
 internal/datefmt   strftime formatting and parsing
 internal/editor    side effect: open the editor
-internal/linter    side effect: run the linter
+internal/formatter side effect: run the optional formatter
 internal/vcs       side effect: git
 internal/update    self-update and the update notice
 internal/run       the Runner interface every external command goes through
@@ -83,14 +84,14 @@ Loads TOML over `Defaults()`, which encodes the original scripts' behavior.
 A missing file is not an error.
 
 - `config.example.toml` lives here and is embedded (`config.Example`).
-  It is the reference the docs link to and the starter config `init` and `config edit` write, and a test asserts it equals the defaults.
+  It is the reference the docs link to and the starter config `config edit` writes, and a test asserts it equals the defaults.
 - `Config.TOML` renders the config for `config show`.
   When adding a setting, add it there, to the struct and to the example.
 - All config validation happens in `config.Load`: unknown keys, the sanity checks in `Config.validate`, and `entry.Format.Validate`.
   Errors read `config <path>: <key>: <problem>`.
 - `config` imports `entry`, never the other way round.
 
-### `internal/editor`, `internal/linter`, `internal/vcs`
+### `internal/editor`, `internal/formatter`, `internal/vcs`
 
 The three side effects.
 
@@ -133,7 +134,7 @@ Run one with `go test ./cmd/journal -run 'TestScripts/<file name without .txtar>
 In a script:
 
 - `journal` is the real CLI with its clock read from `JOURNAL_TEST_NOW` (RFC 3339, defaults to the parity example).
-- `nvim` (the default editor, faked), `fake-editor` and `fake-linter` record their arguments to `$WORK/editor.log` and `$WORK/linter.log`.
+- `nvim` (the default editor, faked), `fake-editor` and `fake-formatter` record their arguments to `$WORK/editor.log` and `$WORK/formatter.log`.
 - Set `FAKE_EDITOR_SAVES` to a file and the fake editors save its contents over the file they are opened on, which is how a script "types" a commit message or a config.
 
 ### Cross-platform

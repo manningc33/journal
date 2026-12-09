@@ -14,16 +14,19 @@ import (
 	"github.com/manningc33/journal/internal/datefmt"
 	"github.com/manningc33/journal/internal/editor"
 	"github.com/manningc33/journal/internal/entry"
-	"github.com/manningc33/journal/internal/linter"
+	"github.com/manningc33/journal/internal/formatter"
 	"github.com/manningc33/journal/internal/vcs"
 )
 
 func newCommitCmd(a App) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "commit [file.md] [message]",
-		Short: "Append a message to an entry, lint it and git-commit it",
-		Long: `Appends <message> to the entry, lints it, and commits it with the date
-taken from the file's path.
+		Short: "Append a message to an entry and git-commit it",
+		Long: `Appends <message> to the entry and commits it with the date taken from the
+file's path.
+
+Formatting is optional: with [formatter] enabled in the config, the entry is
+run through the formatter before it is committed.
 
 Both arguments are optional:
   - With no file, today's entry is committed. If today has several entries,
@@ -38,7 +41,7 @@ message with a dash and no file, put -- first: journal commit -- -5 pushups
 
 Only that one file is committed: other entries for the same day and anything
 else staged or modified in the journal repository are left as they are.
-If linting or the commit fails, the entry is restored, so the command can be
+If formatting or the commit fails, the entry is restored, so the command can be
 run again.`,
 		Example: `  journal commit 2026/06-jun/28-sun.md wrote about the trip
   journal commit wrote about the trip     today's entry
@@ -155,7 +158,8 @@ func (a App) commit(ctx context.Context, args []string) error {
 	if err := appendToFile(file, appendText); err != nil {
 		return restore(err)
 	}
-	if err := linter.Lint(ctx, a.Out, a.Runner, cfg.Linter, path); err != nil {
+	// Optional: a no-op unless [formatter] is enabled.
+	if err := formatter.Run(ctx, a.Out, a.Runner, cfg.Formatter, path); err != nil {
 		return restore(err)
 	}
 	committed, err := repo.CommitFile(ctx, commitMsg, rel)

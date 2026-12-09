@@ -1,47 +1,44 @@
-# The linter runs on the entry before it is committed.
+# The formatter runs on the entry before it is committed.
 exec git init -q -b main journal
 exec journal today
 exec journal commit journal/2026/06-jun/28-sun.md first
-stdout 'formatted with fake-linter'
-cmpenv linter.log want-linter.log
+stdout 'formatted with fake-formatter'
+cmpenv formatter.log want-formatter.log
 exec git -C journal log -1 --format=%s
 stdout '^2026-06-28 first$'
 
-# A linter that is not installed is skipped with a warning, and the commit
+# A formatter that is not installed is skipped with a warning, and the commit
 # still happens.
-env JOURNAL_CONFIG=$WORK/missing-linter.toml
+env JOURNAL_CONFIG=$WORK/missing-formatter.toml
 exec journal commit journal/2026/06-jun/28-sun.md second
-stdout '^! warning: no-such-linter not found; skipping lint$'
+stdout '^! warning: no-such-formatter not found; skipping formatting$'
 exec git -C journal log -1 --format=%s
 stdout '^2026-06-28 second$'
 
-# A disabled linter is not mentioned at all.
-env JOURNAL_CONFIG=$WORK/no-linter.toml
+# Formatting is off unless the config enables it, and is then not mentioned at all.
+env JOURNAL_CONFIG=$WORK/no-formatter.toml
 exec journal commit journal/2026/06-jun/28-sun.md third
-! stdout 'lint|formatted'
+! stdout 'format'
 exec git -C journal log -1 --format=%s
 stdout '^2026-06-28 third$'
 
 -- config.toml --
 journal_dir = "$WORK/journal"
 
-[linter]
+[formatter]
 enabled = true
-cmd = "fake-linter"
+cmd = "fake-formatter"
 args = ["--fix"]
 fallback_path = ""
--- missing-linter.toml --
+-- missing-formatter.toml --
 journal_dir = "$WORK/journal"
 
-[linter]
+[formatter]
 enabled = true
-cmd = "no-such-linter"
+cmd = "no-such-formatter"
 fallback_path = ""
--- no-linter.toml --
+-- no-formatter.toml --
 journal_dir = "$WORK/journal"
-
-[linter]
-enabled = false
--- want-linter.log --
+-- want-formatter.log --
 --fix
 $WORK${/}journal${/}2026${/}06-jun${/}28-sun.md

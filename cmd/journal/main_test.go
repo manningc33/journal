@@ -26,8 +26,8 @@ func TestMain(m *testing.M) {
 		// nvim is the default editor; fake-editor is one journal knows nothing about.
 		"nvim":        func() { record("editor"); writeIfAsked() },
 		"fake-editor": func() { record("editor"); writeIfAsked() },
-		"fake-linter": func() {
-			record("linter")
+		"fake-formatter": func() {
+			record("formatter")
 			failIfAsked()
 		},
 	})
@@ -67,17 +67,17 @@ func scriptClock() func() time.Time {
 	return func() time.Time { return now }
 }
 
-// With FAKE_LINTER_FAIL set, the fake linter rewrites part of the file, then fails.
+// With FAKE_FORMATTER_FAIL set, the fake formatter rewrites part of the file, then fails.
 func failIfAsked() {
-	if os.Getenv("FAKE_LINTER_FAIL") == "" {
+	if os.Getenv("FAKE_FORMATTER_FAIL") == "" {
 		return
 	}
 	file := os.Args[len(os.Args)-1]
-	if err := os.WriteFile(file, []byte("half linted\n"), 0o644); err != nil {
+	if err := os.WriteFile(file, []byte("half formatted\n"), 0o644); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(2)
 	}
-	fmt.Fprintln(os.Stderr, "fake-linter: MD999 something is wrong")
+	fmt.Fprintln(os.Stderr, "fake-formatter: MD999 something is wrong")
 	os.Exit(1)
 }
 

@@ -3,10 +3,10 @@ exec git init -q -b main journal
 exec journal doctor
 cmpenv stdout want-healthy.txt
 
-# Warnings alone do not fail: a missing linter only means commit skips linting.
-env JOURNAL_CONFIG=$WORK/no-linter.toml
+# Warnings alone do not fail: a missing formatter only means commit skips formatting.
+env JOURNAL_CONFIG=$WORK/no-formatter.toml
 exec journal doctor
-stdout '^! linter: no-such-linter not found on PATH or at the fallback path; commit will skip linting$'
+stdout '^! formatter: no-such-formatter not found on PATH or at the fallback path; commit will skip formatting$'
 
 # The editor line says where the editor came from.
 env JOURNAL_CONFIG=$WORK/config.toml
@@ -54,18 +54,20 @@ env HOME=$WORK/home
 env USERPROFILE=$WORK/home
 ! exec journal doctor
 stdout '^✓ config: .*missing.toml not found, using the defaults$'
-stdout '^✗ journal dir: .*home.journal does not exist \(run .journal init.\)$'
+stdout '^✗ journal dir: .*home.journal does not exist \(run .git init .*home.journal.\)$'
 
 -- config.toml --
 journal_dir = "$WORK/journal"
 
-[linter]
-cmd = "fake-linter"
--- no-linter.toml --
+[formatter]
+enabled = true
+cmd = "fake-formatter"
+-- no-formatter.toml --
 journal_dir = "$WORK/journal"
 
-[linter]
-cmd = "no-such-linter"
+[formatter]
+enabled = true
+cmd = "no-such-formatter"
 fallback_path = ""
 -- broken.toml --
 journal_dir = "$WORK/plain"
@@ -73,12 +75,12 @@ journal_dir = "$WORK/plain"
 [editor]
 cmd = "no-such-editor"
 
-[linter]
+[formatter]
 enabled = false
 -- nested.toml --
 journal_dir = "$WORK/journal/nested"
 
-[linter]
+[formatter]
 enabled = false
 -- invalid.toml --
 journal_dirr = "x"
@@ -91,7 +93,7 @@ not a repository
 ✓ journal dir: $WORK${/}journal
 ✓ git repository: $WORK${/}journal
 ✓ editor: nvim (the fallback, since the config, $$VISUAL and $$EDITOR name none)
-✓ linter: fake-linter (found on PATH)
+✓ formatter: fake-formatter (found on PATH)
 -- want-broken.txt --
 ✓ config: $WORK${/}broken.toml
 ✓ git: found on PATH
@@ -99,4 +101,4 @@ not a repository
 ✓ journal dir: $WORK${/}plain
 ✗ git repository: $WORK${/}plain is not a git repository (run `git init` there first)
 ✗ editor: no-such-editor (from the config) not found on PATH
-✓ linter: disabled
+✓ formatter: disabled

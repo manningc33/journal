@@ -26,7 +26,7 @@ func newApp(t *testing.T) (App, string, *run.Fake) {
 	journalDir := t.TempDir()
 	cfgPath := filepath.Join(t.TempDir(), "config.toml")
 	// A TOML literal string, so Windows backslashes are not read as escapes.
-	if err := os.WriteFile(cfgPath, []byte("journal_dir = '"+journalDir+"'\n"), 0o644); err != nil {
+	if err := os.WriteFile(cfgPath, []byte("journal_dir = '"+journalDir+"'\n[formatter]\nenabled = true\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	fake := &run.Fake{}
@@ -252,7 +252,7 @@ func TestCommitRestoresEntryOnFailure(t *testing.T) {
 		}
 	}
 	cases := map[string]func(run.Call) bool{
-		"linter":       func(c run.Call) bool { return strings.HasSuffix(c.Name, "markdownlint-cli2") },
+		"formatter":    func(c run.Call) bool { return strings.HasSuffix(c.Name, "markdownlint-cli2") },
 		"git ls-files": func(c run.Call) bool { return c.Name == "git" && c.Args[2] == "ls-files" },
 		"git add":      func(c run.Call) bool { return c.Name == "git" && c.Args[2] == "add" },
 		"git commit":   func(c run.Call) bool { return c.Name == "git" && c.Args[2] == "commit" },
@@ -281,7 +281,7 @@ func TestCommitRestoresEntryOnFailure(t *testing.T) {
 	}
 }
 
-func TestCommitRestoresLinterEdits(t *testing.T) {
+func TestCommitRestoresFormatterEdits(t *testing.T) {
 	app, dir, fake := newApp(t)
 	file := writeEntry(t, dir, "28-sun.md")
 	fake.Handler = func(c run.Call) ([]byte, error) {
@@ -294,7 +294,7 @@ func TestCommitRestoresLinterEdits(t *testing.T) {
 		return inRepo(c)
 	}
 	if err := app.Run(context.Background(), []string{"commit", file, "msg"}); err == nil {
-		t.Fatal("expected the linter failure")
+		t.Fatal("expected the formatter failure")
 	}
 	if body, _ := os.ReadFile(file); string(body) != entryBody {
 		t.Errorf("entry not restored: %q", body)
@@ -345,7 +345,7 @@ func TestCommitSaysWhenRestoreFails(t *testing.T) {
 		t.Skip("read-only files are writable here (running as root?)")
 	}
 	if err == nil || !strings.Contains(err.Error(), "also failed to restore "+file) || !strings.Contains(err.Error(), "exit status 1") {
-		t.Errorf("error = %v, want the linter failure and the failed restore", err)
+		t.Errorf("error = %v, want the formatter failure and the failed restore", err)
 	}
 }
 
@@ -413,7 +413,7 @@ func TestTodayRejectsBadArg(t *testing.T) {
 	}
 }
 
-func TestCommitAppendsLintsAndCommits(t *testing.T) {
+func TestCommitAppendsFormatsAndCommits(t *testing.T) {
 	app, dir, fake := newApp(t)
 
 	entryDir := filepath.Join(dir, "2026", "06-jun")
@@ -434,22 +434,22 @@ func TestCommitAppendsLintsAndCommits(t *testing.T) {
 		t.Errorf("message not appended: %q", body)
 	}
 
-	var lint, add, commit *run.Call
+	var format, add, commit *run.Call
 	for i := range fake.Calls {
 		switch {
 		case strings.HasSuffix(fake.Calls[i].Name, "markdownlint-cli2"):
-			lint = &fake.Calls[i]
+			format = &fake.Calls[i]
 		case fake.Calls[i].Name == "git" && fake.Calls[i].Args[2] == "add":
 			add = &fake.Calls[i]
 		case fake.Calls[i].Name == "git" && fake.Calls[i].Args[2] == "commit":
 			commit = &fake.Calls[i]
 		}
 	}
-	if lint == nil || add == nil || commit == nil {
+	if format == nil || add == nil || commit == nil {
 		t.Fatalf("missing steps; calls = %+v", fake.Calls)
 	}
-	if !slices.Contains(lint.Args, file) {
-		t.Errorf("linter not run on the entry: %v", lint.Args)
+	if !slices.Contains(format.Args, file) {
+		t.Errorf("formatter not run on the entry: %v", format.Args)
 	}
 	if msg := commit.Args[4]; msg != "2026-06-28 did stuff" {
 		t.Errorf("commit message = %q", msg)

@@ -51,7 +51,7 @@ func TestConfigShowRoundTrips(t *testing.T) {
 cmd = "code"
 args = ["--wait", "{file}:{line}"]
 line = 9
-[linter]
+[formatter]
 enabled = false
 [format]
 header = "# %A, %F"

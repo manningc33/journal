@@ -23,29 +23,32 @@ With Go installed:
 go install github.com/manningc33/journal/cmd/journal@latest
 ```
 
-## Getting started
+## Setup
 
 ```bash
-journal init ~/journal   # creates the directory, runs git init, writes a commented config
-journal doctor           # confirms the editor, git and linter are found
+git init ~/journal       # the journal is a plain git repository
+journal doctor           # confirms git, the editor and the journal are in order
 journal today            # write
 journal commit first entry
 ```
 
-`init` skips whatever is already in place, so it is safe to run again.
+That is all the setup there is: `journal` works without a config file, keeping entries in `~/journal`.
+
+To change something, such as where entries are kept, the editor or the date formats, run `journal config edit`.
+It creates `~/.config/journal/config.toml` from a starter file that lists every setting with its default and a comment, opens it in your editor and checks it when you save.
+See [Configuration](docs/configuration.md) for the details.
 
 ## Usage
 
 ```bash
-journal init [dir]            # one-time setup: journal dir, git repo, starter config
 journal today                 # open today's entry (creating it if needed)
 journal today -1              # open yesterday's entry (-N = N days ago)
 journal today -n              # add another entry for today (28-sun2.md, ...)
 journal open <date>           # any day: yesterday, tomorrow, 2026-06-28, -3
-journal commit <msg>          # append <msg> to today's entry, lint, and git-commit it
+journal commit <msg>          # append <msg> to today's entry and git-commit it
 journal commit <file> <msg>   # the same for the entry you name
 journal commit                # write the message in your editor
-journal doctor                # check the config, journal dir, git, editor and linter
+journal doctor                # check the config, journal dir, git, editor and formatter
 journal config path|show|edit # locate, print or edit the configuration
 journal update                # install the latest release (--check only reports)
 journal completion <shell>    # print a shell completion script
@@ -55,7 +58,7 @@ journal help [command]
 
 Entries are stored as `<journal_dir>/<YYYY>/<MM-mon>/<DD-day>.md`, for example `2026/06-jun/28-sun.md`.
 A new entry starts with a header line (`# june 28, 2026 (sunday 16:43)`) and opens with the cursor on line 3.
-`commit` appends your message to the entry, lints it and commits that one file as `YYYY-MM-DD <msg>`, with the date taken from the file's path.
+`commit` appends your message to the entry and commits that one file as `YYYY-MM-DD <msg>`, with the date taken from the file's path.
 
 ## Documentation
 

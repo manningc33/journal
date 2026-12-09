@@ -33,7 +33,7 @@ stderr '^error: \$VISUAL: unterminated " quote'
 -- config.toml --
 journal_dir = "$WORK/journal"
 
-[linter]
+[formatter]
 enabled = false
 -- explicit.toml --
 journal_dir = "$WORK/journal"
@@ -43,7 +43,7 @@ cmd  = "fake-editor"
 args = ["--goto", "{file}:{line}"]
 line = 7
 
-[linter]
+[formatter]
 enabled = false
 -- want-nvim.log --
 +3

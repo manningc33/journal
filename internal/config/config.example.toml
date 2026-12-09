@@ -1,13 +1,14 @@
 # journal configuration
 #
-# `journal init` and `journal config edit` write this file to
+# `journal config edit` writes this file to
 # ~/.config/journal/config.toml (or under $XDG_CONFIG_HOME); `journal config
 # path` prints where. Every value below is also the built-in default, so a
 # missing file behaves exactly like this example. Unknown keys are an error.
 # Date patterns use strftime-style tokens, the same ones you'd pass to
 # `date +...`.
 #
-# This file reproduces the original today.sh / jcommit.sh setup 1:1.
+# This file reproduces the original today.sh / jcommit.sh setup, except that
+# the formatter is off until you enable it.
 
 # Root directory under which dated entries are stored. ~ and $ENV are expanded.
 journal_dir = "~/journal"
@@ -24,8 +25,10 @@ journal_dir = "~/journal"
 # args = ["--goto", "{file}:{line}"]   # e.g. for cmd = "code"
 line = 3
 
-[linter]
-enabled = true
+[formatter]
+# Optional. When enabled, `commit` runs this on the entry after appending the
+# message. If it exits with an error, the entry is restored and not committed.
+enabled = false
 cmd     = "markdownlint-cli2"
 args    = ["--fix"]
 # Used only when `cmd` is not found on PATH (e.g. a Mason install).

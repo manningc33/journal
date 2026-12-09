@@ -4,7 +4,7 @@ The config file is optional.
 Without it, the built-in defaults apply, and usually only `journal_dir` (default `~/journal`) needs setting.
 
 [`config.example.toml`](../internal/config/config.example.toml) is the reference: it lists every setting with its default and explains it, including the date format specifiers.
-`journal init` and `journal config edit` write that file as your starter config.
+`journal config edit` writes that file as your starter config.
 This page covers only what the example does not.
 
 ## Where the file is
@@ -35,11 +35,12 @@ The editor is the first of these that is set:
 
 `$VISUAL` and `$EDITOR` may include arguments, such as `code --wait`.
 
-## Linter
+## Formatter
 
-`commit` lints the entry after appending the message.
-If the linter is not installed, `commit` prints a warning and carries on.
-If the linter runs and fails, the entry is put back as it was and nothing is committed.
+Formatting is optional and off by default.
+With `enabled = true` under `[formatter]`, `commit` runs the formatter on the entry after appending the message.
+If the formatter is not installed, `commit` prints a warning and carries on.
+If the formatter runs and exits with an error, the entry is put back as it was and nothing is committed.
 
 ## Update notice
 
