@@ -32,7 +32,7 @@ journal today                 # open today's entry (creating it if needed)
 journal today -1              # open yesterday's entry (-N = N days ago)
 journal today -n              # add another entry for today (28-sun2.md, ...)
 journal open <date>           # any day: yesterday, tomorrow, 2026-06-28, -3
-journal commit <msg>          # append <msg> to today's entry, lint, and git-commit it
+journal commit <msg>          # append <msg> to today's entry and git-commit it
 journal commit <file> <msg>   # the same for the entry you name
 journal commit                # write the message in your editor
 journal doctor                # check the config, journal dir, git, editor and linter
@@ -94,8 +94,9 @@ If you commit the first entry before creating the second, the first commit has n
 ## Configuration
 
 Optional, at `~/.config/journal/config.toml` (or `$XDG_CONFIG_HOME/journal/`).
-Without it, the built-in defaults reproduce the original scripts exactly - only
-`journal_dir` (default `~/journal`) typically needs setting. See
+Without it, the built-in defaults apply - only
+`journal_dir` (default `~/journal`) typically needs setting.
+Linting entries on `commit` is off until you set `enabled = true` under `[linter]`. See
 [`config.example.toml`](internal/config/config.example.toml) for every option, including the
 strftime-style date formats and the editor/linter commands.
 `journal config edit` writes that file as your starter config.

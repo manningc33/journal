@@ -7,7 +7,8 @@
 # Date patterns use strftime-style tokens, the same ones you'd pass to
 # `date +...`.
 #
-# This file reproduces the original today.sh / jcommit.sh setup 1:1.
+# This file reproduces the original today.sh / jcommit.sh setup, except that
+# linting is off until you enable it.
 
 # Root directory under which dated entries are stored. ~ and $ENV are expanded.
 journal_dir = "~/journal"
@@ -25,7 +26,8 @@ journal_dir = "~/journal"
 line = 3
 
 [linter]
-enabled = true
+# Lints the entry on `commit`, after the message is appended. Off by default.
+enabled = false
 cmd     = "markdownlint-cli2"
 args    = ["--fix"]
 # Used only when `cmd` is not found on PATH (e.g. a Mason install).

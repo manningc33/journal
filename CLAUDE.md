@@ -8,6 +8,7 @@ A Go CLI (`journal`) for terminal journaling - a rewrite of two original Bash
 scripts (`today.sh` / `jcommit.sh`). Their on-disk layout and formatting (path,
 header, commit message) were deliberate and must be preserved byte-for-byte;
 they now live as defaults in `internal/config`, overridable via config.
+The one deliberate departure: linting on `commit` is off by default.
 
 ## Commands
 

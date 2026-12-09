@@ -16,7 +16,7 @@ Opens dated markdown entries in your editor and records them as git commits.
 
 ### SEE ALSO
 
-* [journal commit](journal_commit.md)	 - Append a message to an entry, lint it and git-commit it
+* [journal commit](journal_commit.md)	 - Append a message to an entry and git-commit it
 * [journal completion](journal_completion.md)	 - Generate the autocompletion script for the specified shell
 * [journal config](journal_config.md)	 - Show, locate or edit the configuration
 * [journal doctor](journal_doctor.md)	 - Check that the config, journal directory, git, editor and linter are in order

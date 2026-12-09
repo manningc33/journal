@@ -21,9 +21,9 @@ import (
 func newCommitCmd(a App) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "commit [file.md] [message]",
-		Short: "Append a message to an entry, lint it and git-commit it",
-		Long: `Appends <message> to the entry, lints it, and commits it with the date
-taken from the file's path.
+		Short: "Append a message to an entry and git-commit it",
+		Long: `Appends <message> to the entry and commits it with the date taken from the
+file's path. With [linter] enabled in the config, the entry is linted first.
 
 Both arguments are optional:
   - With no file, today's entry is committed. If today has several entries,

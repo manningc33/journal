@@ -94,6 +94,7 @@ line = 0
 journal_dir = "$WORK/bad"
 
 [linter]
+enabled = true
 cmd = ""
 -- no-dir.toml --
 journal_dir = ""

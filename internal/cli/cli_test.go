@@ -26,7 +26,7 @@ func newApp(t *testing.T) (App, string, *run.Fake) {
 	journalDir := t.TempDir()
 	cfgPath := filepath.Join(t.TempDir(), "config.toml")
 	// A TOML literal string, so Windows backslashes are not read as escapes.
-	if err := os.WriteFile(cfgPath, []byte("journal_dir = '"+journalDir+"'\n"), 0o644); err != nil {
+	if err := os.WriteFile(cfgPath, []byte("journal_dir = '"+journalDir+"'\n[linter]\nenabled = true\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	fake := &run.Fake{}

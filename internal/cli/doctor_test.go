@@ -51,7 +51,7 @@ func TestDoctorHealthy(t *testing.T) {
 		"✓ journal dir: " + dir + "\n" +
 		"✓ git repository: " + dir + "\n" +
 		"✓ editor: nvim (the fallback, since the config, $VISUAL and $EDITOR name none)\n" +
-		"✓ linter: markdownlint-cli2 (found on PATH)\n"
+		"✓ linter: disabled\n"
 	if out.String() != want {
 		t.Errorf("output =\n%s\nwant\n%s", out, want)
 	}
@@ -84,7 +84,7 @@ func TestDoctorWithoutConfigUsesDefaults(t *testing.T) {
 func TestDoctorBrokenSetup(t *testing.T) {
 	app, cfgPath, out, fake := freshApp(t)
 	dir := t.TempDir()
-	writeConfig(t, cfgPath, "journal_dir = '"+dir+"'\n[editor]\ncmd = 'no-such-editor'\n[linter]\nfallback_path = ''\n")
+	writeConfig(t, cfgPath, "journal_dir = '"+dir+"'\n[editor]\ncmd = 'no-such-editor'\n[linter]\nenabled = true\nfallback_path = ''\n")
 	fake.NotFound = map[string]bool{"no-such-editor": true, "markdownlint-cli2": true}
 	app.Getenv = func(string) string { return "" }
 
@@ -159,8 +159,8 @@ func TestDoctorLinterStates(t *testing.T) {
 		name, linter, want string
 		missing            bool
 	}{
-		{"disabled", "enabled = false", "✓ linter: disabled\n", false},
-		{"fallback", "fallback_path = '" + fallback + "'", "✓ linter: markdownlint-cli2 (at the fallback path " + fallback + ")\n", true},
+		{"disabled by default", "", "✓ linter: disabled\n", false},
+		{"fallback", "enabled = true\nfallback_path = '" + fallback + "'", "✓ linter: markdownlint-cli2 (at the fallback path " + fallback + ")\n", true},
 		{"journal dir is a file", "", "", false},
 	}
 	for _, tc := range cases {

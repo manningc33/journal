@@ -142,7 +142,7 @@ func TestLoadValidates(t *testing.T) {
 		{"journal_dir from an unset variable", `journal_dir = "$JOURNAL_TEST_UNSET_VAR"`, "journal_dir: must be set"},
 		{"editor line zero", "[editor]\nline = 0", "editor.line: must be 1 or greater, got 0"},
 		{"editor line negative", "[editor]\nline = -4", "editor.line: must be 1 or greater, got -4"},
-		{"linter on with no cmd", "[linter]\ncmd = \"\"", "linter.cmd: must be set when linter.enabled is true"},
+		{"linter on with no cmd", "[linter]\nenabled = true\ncmd = \"\"", "linter.cmd: must be set when linter.enabled is true"},
 		{"unknown variant_tag", "[commit]\nvariant_tag = \"count\"", `commit.variant_tag: must be "off", "index" or "fraction", got "count"`},
 		{"empty variant_tag", "[commit]\nvariant_tag = \"\"", `commit.variant_tag: must be "off", "index" or "fraction", got ""`},
 		{"path without a year", "[format]\ndir = \"notes\"", "format.dir and format.file must together contain the year, month and day"},

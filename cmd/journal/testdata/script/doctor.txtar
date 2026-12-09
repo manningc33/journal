@@ -60,11 +60,13 @@ stdout '^✗ journal dir: .*home.journal does not exist \(run .git init .*home.j
 journal_dir = "$WORK/journal"
 
 [linter]
+enabled = true
 cmd = "fake-linter"
 -- no-linter.toml --
 journal_dir = "$WORK/journal"
 
 [linter]
+enabled = true
 cmd = "no-such-linter"
 fallback_path = ""
 -- broken.toml --

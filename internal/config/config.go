@@ -73,7 +73,7 @@ func Defaults() Config {
 		JournalDir: "~/journal",
 		Editor:     EditorConfig{Line: 3},
 		Linter: LinterConfig{
-			Enabled:      true,
+			Enabled:      false,
 			Cmd:          "markdownlint-cli2",
 			Args:         []string{"--fix"},
 			FallbackPath: "~/.local/share/nvim/mason/bin/markdownlint-cli2",
