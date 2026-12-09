@@ -1,5 +1,4 @@
-// Package formatter runs the markdown formatter over an entry. A disabled or
-// missing formatter is skipped with a warning, as in the original script.
+// Package formatter runs the optional formatter over an entry.
 package formatter
 
 import (

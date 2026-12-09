@@ -258,7 +258,7 @@ func TestExampleConfigLoads(t *testing.T) {
 	}
 }
 
-// init's starter config must change nothing until it is edited.
+// The starter config must change nothing until it is edited.
 func TestExampleMatchesDefaults(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.toml")
 	if err := os.WriteFile(path, []byte(Example()), 0o644); err != nil {
