@@ -22,6 +22,19 @@ exec journal commit journal/2026/06-jun/28-sun.md third
 exec git -C journal log -1 --format=%s
 stdout '^2026-06-28 third$'
 
+# With on_failure = "warn", a failing formatter is reported and the entry is
+# committed as the formatter left it.
+env JOURNAL_CONFIG=$WORK/warn.toml
+env FAKE_FORMATTER_FAIL=1
+exec journal commit journal/2026/06-jun/28-sun.md fourth
+stdout '^! warning: format .*28-sun.md: exit status 1: fake-formatter: MD999 something is wrong$'
+exec git -C journal log -1 --format=%s
+stdout '^2026-06-28 fourth$'
+exec git -C journal show HEAD:2026/06-jun/28-sun.md
+stdout '^half formatted$'
+exec git -C journal status --porcelain
+! stdout .
+
 -- config.toml --
 journal_dir = "$WORK/journal"
 
@@ -30,6 +43,14 @@ enabled = true
 cmd = "fake-formatter"
 args = ["--fix"]
 fallback_path = ""
+-- warn.toml --
+journal_dir = "$WORK/journal"
+
+[formatter]
+enabled = true
+cmd = "fake-formatter"
+fallback_path = ""
+on_failure = "warn"
 -- missing-formatter.toml --
 journal_dir = "$WORK/journal"
 

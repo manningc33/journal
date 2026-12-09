@@ -39,9 +39,16 @@ type FormatterConfig struct {
 	Enabled bool     `toml:"enabled"`
 	Cmd     string   `toml:"cmd"`
 	Args    []string `toml:"args"`
+	// One of the OnFailure* values.
+	OnFailure string `toml:"on_failure"`
 	// Used when Cmd is not on PATH.
 	FallbackPath string `toml:"fallback_path"`
 }
+
+const (
+	OnFailureAbort = "abort" // restore the entry, commit nothing
+	OnFailureWarn  = "warn"  // commit the entry as the formatter left it
+)
 
 // FormatConfig is the [format] table. It is defined in entry, which owns the
 // date<->path layout.
@@ -76,6 +83,7 @@ func Defaults() Config {
 			Enabled:      false,
 			Cmd:          "markdownlint-cli2",
 			Args:         []string{"--fix"},
+			OnFailure:    OnFailureAbort,
 			FallbackPath: "~/.local/share/nvim/mason/bin/markdownlint-cli2",
 		},
 		Format: entry.DefaultFormat(),
@@ -157,6 +165,11 @@ func (c Config) validate() error {
 		return fmt.Errorf("editor.line: must be 1 or greater, got %d", c.Editor.Line)
 	case c.Formatter.Enabled && strings.TrimSpace(c.Formatter.Cmd) == "":
 		return errors.New("formatter.cmd: must be set when formatter.enabled is true")
+	}
+	switch c.Formatter.OnFailure {
+	case OnFailureAbort, OnFailureWarn:
+	default:
+		return fmt.Errorf("formatter.on_failure: must be %q or %q, got %q", OnFailureAbort, OnFailureWarn, c.Formatter.OnFailure)
 	}
 	switch c.Commit.VariantTag {
 	case VariantTagOff, VariantTagIndex, VariantTagFraction:

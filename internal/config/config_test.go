@@ -142,6 +142,7 @@ func TestLoadValidates(t *testing.T) {
 		{"journal_dir from an unset variable", `journal_dir = "$JOURNAL_TEST_UNSET_VAR"`, "journal_dir: must be set"},
 		{"editor line zero", "[editor]\nline = 0", "editor.line: must be 1 or greater, got 0"},
 		{"editor line negative", "[editor]\nline = -4", "editor.line: must be 1 or greater, got -4"},
+		{"unknown on_failure", "[formatter]\non_failure = \"ignore\"", `formatter.on_failure: must be "abort" or "warn", got "ignore"`},
 		{"formatter on with no cmd", "[formatter]\nenabled = true\ncmd = \"\"", "formatter.cmd: must be set when formatter.enabled is true"},
 		{"unknown variant_tag", "[commit]\nvariant_tag = \"count\"", `commit.variant_tag: must be "off", "index" or "fraction", got "count"`},
 		{"empty variant_tag", "[commit]\nvariant_tag = \"\"", `commit.variant_tag: must be "off", "index" or "fraction", got ""`},
@@ -283,7 +284,7 @@ func TestTOMLRoundTrips(t *testing.T) {
 	custom := Defaults()
 	custom.JournalDir = filepath.Clean(`/srv/my "notes"`)
 	custom.Editor = EditorConfig{Cmd: "code", Args: []string{"--wait", "--goto", "{file}:{line}"}, Line: 7}
-	custom.Formatter = FormatterConfig{Enabled: false, Cmd: "", Args: []string{}, FallbackPath: ""}
+	custom.Formatter = FormatterConfig{Enabled: false, Cmd: "", Args: []string{}, FallbackPath: "", OnFailure: OnFailureWarn}
 	custom.Format.Header = "# %A\t%F"
 	custom.Format.Transform = TransformConfig{}
 	custom.Commit = CommitConfig{AppendFormat: "\n---\n{message}\n", VariantTag: VariantTagFraction}

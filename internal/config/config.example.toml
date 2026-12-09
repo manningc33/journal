@@ -27,10 +27,14 @@ line = 3
 
 [formatter]
 # Optional. When enabled, `commit` runs this on the entry after appending the
-# message. If it exits with an error, the entry is restored and not committed.
+# message.
 enabled = false
 cmd     = "markdownlint-cli2"
 args    = ["--fix"]
+# What `commit` does when the formatter exits with an error:
+#   "abort" -> restore the entry and commit nothing
+#   "warn"  -> print the error and commit the entry as the formatter left it
+on_failure = "abort"
 # Used only when `cmd` is not found on PATH (e.g. a Mason install).
 fallback_path = "~/.local/share/nvim/mason/bin/markdownlint-cli2"
 
