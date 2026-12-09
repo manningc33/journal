@@ -57,11 +57,21 @@ fallback_path = "~/.local/share/nvim/mason/bin/markdownlint-cli2"
 dir    = "%Y/%m-%b"               # -> 2026/06-jun   (directory under journal_dir)
 file   = "%d-%a.md"               # -> 28-sun.md     (entry filename)
 header = "# %B %e, %Y (%A %H:%M)" # -> # june 28, 2026 (sunday 16:43)
+# The header of an entry that `open` creates for a past day. It has no time of
+# day by default, because the entry was not written at any time on that day.
+header_past = "# %B %e, %Y (%A)"  # -> # june 28, 2026 (sunday)
 commit = "%Y-%m-%d"               # -> 2026-06-28    (commit message date prefix)
 
 [format.transform]
 lowercase      = true  # lowercase dir, file and header
 squeeze_spaces = true  # collapse the double space %e leaves on single-digit days
+
+[open]
+# What `journal open` does for a past day that has no entry:
+#   false -> say so and create nothing; `journal open <date> -n` creates it
+#   true  -> create it
+# Entries are never created for a future date, whatever this is set to.
+create_past = false
 
 [commit]
 # Appended to the entry before committing. {message} is the commit message.

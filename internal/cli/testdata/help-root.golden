@@ -12,7 +12,7 @@ Available Commands:
   doctor      Check that the config, journal directory, git, editor and formatter are in order
   help        Help about any command
   open        Open the entry for any date
-  today       Open today's entry (or the one from N days ago)
+  today       Open today's entry
   update      Update journal to the latest release
   version     Print the version
 

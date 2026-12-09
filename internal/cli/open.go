@@ -6,7 +6,9 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -16,32 +18,38 @@ import (
 	"github.com/manningc33/journal/internal/entry"
 )
 
-const newFlagUsage = "create an additional new entry for the day (28-sun2.md, 28-sun3.md, ...)"
+const newFlagUsage = "create a new entry for the day, in addition to any it has (28-sun2.md, 28-sun3.md, ...)"
 
-const dateForms = "today, yesterday, tomorrow, YYYY-MM-DD, or -N for N days ago"
+const dateForms = "today, yesterday, YYYY-MM-DD, or -N for N days ago"
 
 var dateKeywords = []string{
 	"today\ttoday's entry",
 	"yesterday\tyesterday's entry",
-	"tomorrow\ttomorrow's entry",
 }
+
+var offsetRe = regexp.MustCompile(`^-(\d+)$`)
 
 func newOpenCmd(a App) *cobra.Command {
 	var forceNew bool
 	cmd := &cobra.Command{
 		Use:   "open <date> [-n]",
 		Short: "Open the entry for any date",
-		Long: `Opens the entry for <date>, creating it if needed.
+		Long: `Opens the entry for <date>.
 
 <date> is one of:
-  today, yesterday, tomorrow
+  today, yesterday
   YYYY-MM-DD   a calendar date, e.g. 2026-06-28
-  -N           N days ago (e.g. -3)`,
+  -N           N days ago (e.g. -3)
+
+A past day that has no entry is reported, not created: pass -n to create it,
+or set [open] create_past = true to always create. An entry created for a
+past day gets the [format] header_past header, which by default has no time
+of day. Entries are never created for a future date.`,
 		Example: `  journal open yesterday
   journal open 2026-06-28
   journal open -3
-  journal open tomorrow -n   add another entry for tomorrow`,
-		// -N is not a flag pflag can express; see today.go.
+  journal open -3 -n   create an entry for that day, or add another to it`,
+		// -N is not a flag pflag can express, so offsets are pulled out before pflag runs.
 		DisableFlagParsing:    true,
 		DisableFlagsInUseLine: true,
 		ValidArgsFunction: func(_ *cobra.Command, _ []string, toComplete string) ([]string, cobra.ShellCompDirective) {
@@ -88,13 +96,11 @@ func parseDate(arg string, now time.Time) (time.Time, error) {
 		return now, nil
 	case "yesterday":
 		return now.AddDate(0, 0, -1), nil
-	case "tomorrow":
-		return now.AddDate(0, 0, 1), nil
 	}
-	if offsetRe.MatchString(arg) {
-		days, _, err := splitOffset([]string{arg})
+	if m := offsetRe.FindStringSubmatch(arg); m != nil {
+		days, err := strconv.Atoi(m[1])
 		if err != nil {
-			return time.Time{}, err
+			return time.Time{}, fmt.Errorf("day offset %s is out of range", arg)
 		}
 		return now.AddDate(0, 0, -days), nil
 	}
@@ -112,22 +118,42 @@ func (a App) openEntry(ctx context.Context, date time.Time, forceNew bool) error
 	}
 
 	e := entry.For(cfg.JournalDir, date, cfg.Format)
-	if err := os.MkdirAll(e.Dir, 0o755); err != nil {
-		return err
-	}
-
 	target := e.Path
 	if forceNew {
 		target = nextVariant(e.Dir, filepath.Base(e.Path))
 	}
 	if _, err := os.Stat(target); errors.Is(err, os.ErrNotExist) {
-		if err := os.WriteFile(target, []byte(e.NewContents(cfg.Format)), 0o644); err != nil {
+		when := compareDays(date, a.now())
+		switch {
+		case when > 0:
+			return fmt.Errorf("%s is in the future: entries are only created for today and earlier", date.Format("2006-01-02"))
+		case when < 0 && !cfg.Open.CreatePast && !forceNew:
+			return fmt.Errorf("no entry for %s (use -n to create it)", date.Format("2006-01-02"))
+		}
+		if err := os.MkdirAll(e.Dir, 0o755); err != nil {
+			return err
+		}
+		if err := os.WriteFile(target, []byte(e.NewContents(cfg.Format, when < 0)), 0o644); err != nil {
 			return err
 		}
 	} else if err != nil {
 		return err
 	}
 	return editor.Open(ctx, a.Runner, cfg.Editor, a.getenv, target)
+}
+
+// compareDays compares calendar days, ignoring the time of day.
+func compareDays(a, b time.Time) int {
+	day := func(t time.Time) time.Time { return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC) }
+	return day(a).Compare(day(b))
+}
+
+// parseFlags runs normal flag parsing (inherited flags, --help) for a command
+// that sets DisableFlagParsing.
+func parseFlags(cmd *cobra.Command, args []string) error {
+	cmd.DisableFlagParsing = false
+	defer func() { cmd.DisableFlagParsing = true }()
+	return cmd.ParseFlags(args)
 }
 
 func nextVariant(dir, canonicalBase string) string {

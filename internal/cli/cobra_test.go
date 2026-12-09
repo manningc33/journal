@@ -64,7 +64,7 @@ func TestHelpForms(t *testing.T) {
 		}
 	}
 	today := runOut(t, "today", "--help")
-	for _, args := range [][]string{{"today", "-h"}, {"help", "today"}, {"today", "-1", "-h"}} {
+	for _, args := range [][]string{{"today", "-h"}, {"help", "today"}, {"today", "-n", "-h"}} {
 		if got := runOut(t, args...); got != today {
 			t.Errorf("journal %v differs from `journal today --help`", args)
 		}
@@ -79,42 +79,17 @@ func TestVersionForms(t *testing.T) {
 	}
 }
 
-func TestTodayOffsetForms(t *testing.T) {
-	cases := []struct {
-		args []string
-		days int
-	}{
-		{[]string{"-1"}, 1},
-		{[]string{"-12"}, 12},
-		{[]string{"-n", "-1"}, 1},
-		{[]string{"-1", "-n"}, 1},
-		{[]string{"--new", "-3"}, 3},
-		{[]string{"-2", "-5"}, 5}, // last offset wins
-	}
-	for _, tc := range cases {
-		t.Run(strings.Join(tc.args, " "), func(t *testing.T) {
-			app, dir, fake := newApp(t)
-			if err := app.Run(context.Background(), append([]string{"today"}, tc.args...)); err != nil {
-				t.Fatal(err)
-			}
-			d := testNow.AddDate(0, 0, -tc.days)
-			want := filepath.Join(dir, d.Format("2006"), strings.ToLower(d.Format("01-Jan")), strings.ToLower(d.Format("02-Mon"))+".md")
-			if _, err := os.Stat(want); err != nil {
-				t.Errorf("entry not created at %s: %v", want, err)
-			}
-			if len(fake.Calls) != 1 || fake.Calls[0].Args[len(fake.Calls[0].Args)-1] != want {
-				t.Errorf("editor not opened on %s: %v", want, fake.Calls)
-			}
-		})
-	}
-}
-
 func TestTodayRejectsUnknownFlag(t *testing.T) {
 	app, _, fake := newApp(t)
-	for _, arg := range []string{"-x", "--nope", "-1x", "-99999999999999999999"} {
+	for _, arg := range []string{"-x", "--nope", "-1x", "-99999999999999999999", "yesterday"} {
 		if err := app.Run(context.Background(), []string{"today", arg}); err == nil {
 			t.Errorf("today %s: expected an error", arg)
 		}
+	}
+	// The day offset moved to `open`, and the error says so.
+	err := app.Run(context.Background(), []string{"today", "-1"})
+	if err == nil || !strings.Contains(err.Error(), "`journal open -1`") {
+		t.Errorf("today -1: error = %v, want a pointer to open", err)
 	}
 	if len(fake.Calls) != 0 {
 		t.Errorf("editor launched despite bad args: %v", fake.Calls)

@@ -22,9 +22,12 @@ func TestForLayout(t *testing.T) {
 
 func TestNewContents(t *testing.T) {
 	f := DefaultFormat()
-	got := For("/root", date(), f).NewContents(f)
-	if want := "# june 28, 2026 (sunday 16:43)\n\n\n"; got != want {
+	e := For("/root", date(), f)
+	if got, want := e.NewContents(f, false), "# june 28, 2026 (sunday 16:43)\n\n\n"; got != want {
 		t.Errorf("contents = %q, want %q", got, want)
+	}
+	if got, want := e.NewContents(f, true), "# june 28, 2026 (sunday)\n\n\n"; got != want {
+		t.Errorf("past contents = %q, want %q", got, want)
 	}
 }
 
@@ -176,6 +179,7 @@ func TestValidate(t *testing.T) {
 		{"parent dir", with(func(f *Format) { f.Dir = "../%Y/%m-%b" }), `format.dir: must not contain ".."`},
 		{"parent dir inside", with(func(f *Format) { f.Dir = "%Y/../../%m-%b" }), `format.dir: must not contain ".."`},
 		{"bad header specifier", with(func(f *Format) { f.Header = "# %Q" }), `format.header: date format "# %Q": unexpected format "%Q"`},
+		{"bad header_past specifier", with(func(f *Format) { f.HeaderPast = "# %Q" }), `format.header_past: date format "# %Q": unexpected format "%Q"`},
 		{"bad commit specifier", with(func(f *Format) { f.Commit = "%" }), "format.commit: "},
 	}
 	for _, tc := range cases {

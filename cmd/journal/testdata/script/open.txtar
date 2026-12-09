@@ -1,40 +1,54 @@
-# open takes any date and behaves like today for that day.
-exec journal open yesterday
+# A past day with no entry is reported and nothing is created.
+! exec journal open yesterday
+stderr '^error: no entry for 2026-06-27 \(use -n to create it\)$'
+! exists journal
+
+# -n creates it, with a header that has no time of day.
+exec journal open yesterday -n
 cmp journal/2026/06-jun/27-sat.md want-yesterday.md
 cmpenv editor.log want-editor.log
 rm editor.log
 
-# A calendar date, with the header stamped with the current time of day.
-exec journal open 2026-01-05
-cmp journal/2026/01-jan/05-mon.md want-january.md
-
-# The other forms.
-exec journal open today
-exists journal/2026/06-jun/28-sun.md
-exec journal open tomorrow
-exists journal/2026/06-jun/29-mon.md
-exec journal open -3
-exists journal/2026/06-jun/25-thu.md
-
-# open and today agree, byte for byte.
-exec journal today -2
-cp journal/2026/06-jun/26-fri.md via-today.md
-rm journal/2026/06-jun/26-fri.md
-exec journal open 2026-06-26
-cmp journal/2026/06-jun/26-fri.md via-today.md
-
-# -n adds another entry for that day.
-exec journal open yesterday -n
-exists journal/2026/06-jun/27-sat2.md
-
-# An existing entry is opened, not rewritten.
+# Once it exists, plain open finds it, and does not rewrite it.
 cp edited.md journal/2026/06-jun/27-sat.md
 exec journal open yesterday
 cmp journal/2026/06-jun/27-sat.md edited.md
+exec journal open -1
+exec journal open 2026-06-27
+
+# -n on a day that has an entry adds another.
+exec journal open yesterday -n
+exists journal/2026/06-jun/27-sat2.md
+
+# A calendar date, across a month boundary.
+exec journal open 2026-01-05 -n
+cmp journal/2026/01-jan/05-mon.md want-january.md
+
+# open today and today agree, byte for byte, carry the time and need no -n.
+exec journal open today
+cmp journal/2026/06-jun/28-sun.md want-today.md
+rm journal/2026/06-jun/28-sun.md
+exec journal today
+cmp journal/2026/06-jun/28-sun.md want-today.md
+
+# Entries are never created for a future date, even with -n, but one that
+# exists opens.
+! exec journal open 2026-06-29
+stderr '^error: 2026-06-29 is in the future: entries are only created for today and earlier$'
+! exec journal open 2026-06-29 -n
+! exists journal/2026/06-jun/29-mon.md
+cp edited.md journal/2026/06-jun/29-mon.md
+exec journal open 2026-06-29
+
+# With create_past on, a missing past entry is created without -n.
+env JOURNAL_CONFIG=$WORK/create.toml
+exec journal open 2026-06-20
+exists journal/2026/06-jun/20-sat.md
+env JOURNAL_CONFIG=$WORK/config.toml
 
 # Anything else is rejected with the accepted forms, before anything is created.
 ! exec journal open 2026-06-31
-stderr '^error: invalid date "2026-06-31": use today, yesterday, tomorrow, YYYY-MM-DD, or -N for N days ago$'
+stderr '^error: invalid date "2026-06-31": use today, yesterday, YYYY-MM-DD, or -N for N days ago$'
 ! exists journal/2026/07-jul
 ! exec journal open someday
 stderr '^error: invalid date "someday"'
@@ -48,12 +62,21 @@ journal_dir = "$WORK/journal"
 
 [formatter]
 enabled = false
+-- create.toml --
+journal_dir = "$WORK/journal"
+
+[open]
+create_past = true
 -- want-yesterday.md --
-# june 27, 2026 (saturday 16:43)
+# june 27, 2026 (saturday)
+
+
+-- want-today.md --
+# june 28, 2026 (sunday 16:43)
 
 
 -- want-january.md --
-# january 5, 2026 (monday 16:43)
+# january 5, 2026 (monday)
 
 
 -- want-editor.log --

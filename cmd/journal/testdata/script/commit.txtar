@@ -14,7 +14,7 @@ exec git -C journal status --porcelain
 ! stdout .
 
 # The commit date comes from the entry's path, not from the clock.
-exec journal today -1
+exec journal open -1 -n
 exec journal commit journal/2026/06-jun/27-sat.md 'catching up'
 exec git -C journal log -1 --format=%s
 stdout '^2026-06-27 catching up$'

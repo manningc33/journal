@@ -2,7 +2,7 @@
 
 `journal` is a Go rewrite of two Bash scripts, `today.sh` and `jcommit.sh`.
 Their on-disk layout and formatting (entry path, header line, commit message) were deliberate, and the defaults reproduce them byte for byte.
-The one deliberate departure is that formatting the entry on `commit` is optional and off by default.
+The deliberate departures: formatting the entry on `commit` is optional and off by default, `today` takes no day offset, and `open` creates a past day's entry only when asked (`-n` or `create_past`).
 
 ## Building and checking
 
@@ -54,8 +54,9 @@ internal/tools     gendocs, which writes docs/cli and the man pages
 
 Each command is a `newXCmd(a App)` constructor in its own file, registered in `NewRootCmd` (`cli.go`).
 
-- `-N` is not a real flag, so `today` and `open` disable cobra's flag parsing and handle their arguments themselves.
-- `today` is a shortcut over `App.openEntry` in `open.go`; the two must stay byte-identical for the same day.
+- `-N` is not a real flag, so `open` disables cobra's flag parsing and handles its arguments itself.
+- `today` is a shortcut over `App.openEntry` in `open.go`; `today` and `open today` must stay byte-identical.
+- `openEntry` decides whether a missing entry may be created: always for today, for a past day only with `-n` or `[open] create_past`, never for a future date.
 - `commit [file] [message]`: `splitCommitArgs` decides whether the first argument is the file, `todaysEntry` picks the default entry, and `editMessage` reads the message from the editor.
 - `buildKindOf` decides what kind of build is running.
   Only release builds set `cli.Version` through ldflags, and only those are replaced by `journal update`.

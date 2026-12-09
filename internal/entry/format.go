@@ -14,11 +14,12 @@ import (
 
 // Format holds the strftime patterns for paths, the header and the commit date.
 type Format struct {
-	Dir       string    `toml:"dir"`    // directory under the journal root, e.g. "%Y/%m-%b"
-	File      string    `toml:"file"`   // filename, e.g. "%d-%a.md"
-	Header    string    `toml:"header"` // first line of a new entry
-	Commit    string    `toml:"commit"` // date prefix of the commit message
-	Transform Transform `toml:"transform"`
+	Dir        string    `toml:"dir"`         // directory under the journal root, e.g. "%Y/%m-%b"
+	File       string    `toml:"file"`        // filename, e.g. "%d-%a.md"
+	Header     string    `toml:"header"`      // first line of a new entry
+	HeaderPast string    `toml:"header_past"` // the same for an entry created for a past day
+	Commit     string    `toml:"commit"`      // date prefix of the commit message
+	Transform  Transform `toml:"transform"`
 }
 
 // Transform matches the original scripts' `tr -s ' '` and lowercasing.
@@ -30,11 +31,12 @@ type Transform struct {
 // DefaultFormat returns the layout of the original today.sh / jcommit.sh.
 func DefaultFormat() Format {
 	return Format{
-		Dir:       "%Y/%m-%b",
-		File:      "%d-%a.md",
-		Header:    "# %B %e, %Y (%A %H:%M)",
-		Commit:    "%Y-%m-%d",
-		Transform: Transform{Lowercase: true, SqueezeSpaces: true},
+		Dir:        "%Y/%m-%b",
+		File:       "%d-%a.md",
+		Header:     "# %B %e, %Y (%A %H:%M)",
+		HeaderPast: "# %B %e, %Y (%A)",
+		Commit:     "%Y-%m-%d",
+		Transform:  Transform{Lowercase: true, SqueezeSpaces: true},
 	}
 }
 
@@ -73,6 +75,7 @@ func (f Format) Validate() error {
 		{"format.dir", f.Dir},
 		{"format.file", f.File},
 		{"format.header", f.Header},
+		{"format.header_past", f.HeaderPast},
 		{"format.commit", f.Commit},
 	} {
 		if err := datefmt.Validate(p.pattern); err != nil {
