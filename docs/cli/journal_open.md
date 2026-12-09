@@ -4,7 +4,7 @@ Open the entry for any date
 
 ### Synopsis
 
-Opens the entry for <date>, creating it if needed.
+Opens the entry for <date>.
 
 <date> is one of:
   today, yesterday

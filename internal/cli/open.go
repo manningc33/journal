@@ -34,7 +34,7 @@ func newOpenCmd(a App) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "open <date> [-n]",
 		Short: "Open the entry for any date",
-		Long: `Opens the entry for <date>, creating it if needed.
+		Long: `Opens the entry for <date>.
 
 <date> is one of:
   today, yesterday

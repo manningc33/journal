@@ -2,7 +2,7 @@
 
 `journal` is a Go rewrite of two Bash scripts, `today.sh` and `jcommit.sh`.
 Their on-disk layout and formatting (entry path, header line, commit message) were deliberate, and the defaults reproduce them byte for byte.
-The deliberate departures: formatting the entry on `commit` is optional and off by default, and `today` takes no day offset (`open` covers other days).
+The deliberate departures: formatting the entry on `commit` is optional and off by default, `today` takes no day offset, and `open` creates a past day's entry only when asked (`-n` or `create_past`).
 
 ## Building and checking
 

@@ -287,6 +287,8 @@ func TestTOMLRoundTrips(t *testing.T) {
 	custom.Formatter = FormatterConfig{Enabled: false, Cmd: "", Args: []string{}, FallbackPath: "", OnFailure: OnFailureWarn}
 	custom.Format.Header = "# %A\t%F"
 	custom.Format.Transform = TransformConfig{}
+	custom.Format.HeaderPast = "# %F"
+	custom.Open.CreatePast = true
 	custom.Commit = CommitConfig{AppendFormat: "\n---\n{message}\n", VariantTag: VariantTagFraction}
 
 	noArgs := Defaults()

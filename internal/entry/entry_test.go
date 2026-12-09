@@ -179,6 +179,7 @@ func TestValidate(t *testing.T) {
 		{"parent dir", with(func(f *Format) { f.Dir = "../%Y/%m-%b" }), `format.dir: must not contain ".."`},
 		{"parent dir inside", with(func(f *Format) { f.Dir = "%Y/../../%m-%b" }), `format.dir: must not contain ".."`},
 		{"bad header specifier", with(func(f *Format) { f.Header = "# %Q" }), `format.header: date format "# %Q": unexpected format "%Q"`},
+		{"bad header_past specifier", with(func(f *Format) { f.HeaderPast = "# %Q" }), `format.header_past: date format "# %Q": unexpected format "%Q"`},
 		{"bad commit specifier", with(func(f *Format) { f.Commit = "%" }), "format.commit: "},
 	}
 	for _, tc := range cases {
