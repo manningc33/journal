@@ -42,7 +42,7 @@ message with a dash and no file, put -- first: journal commit -- -5 pushups
 
 Only that one file is committed: other entries for the same day and anything
 else staged or modified in the journal repository are left as they are.
-If formatting or the commit fails, the entry is restored, so the command can be
+Whenever nothing is committed, the entry is restored, so the command can be
 run again.`,
 		Example: `  journal commit 2026/06-jun/28-sun.md wrote about the trip
   journal commit wrote about the trip     today's entry

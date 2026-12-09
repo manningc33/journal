@@ -39,10 +39,10 @@ type FormatterConfig struct {
 	Enabled bool     `toml:"enabled"`
 	Cmd     string   `toml:"cmd"`
 	Args    []string `toml:"args"`
-	// Used when Cmd is not on PATH.
-	FallbackPath string `toml:"fallback_path"`
 	// One of the OnFailure* values.
 	OnFailure string `toml:"on_failure"`
+	// Used when Cmd is not on PATH.
+	FallbackPath string `toml:"fallback_path"`
 }
 
 const (
@@ -83,8 +83,8 @@ func Defaults() Config {
 			Enabled:      false,
 			Cmd:          "markdownlint-cli2",
 			Args:         []string{"--fix"},
-			FallbackPath: "~/.local/share/nvim/mason/bin/markdownlint-cli2",
 			OnFailure:    OnFailureAbort,
+			FallbackPath: "~/.local/share/nvim/mason/bin/markdownlint-cli2",
 		},
 		Format: entry.DefaultFormat(),
 		Commit: CommitConfig{AppendFormat: "\n\n> {message}\n", VariantTag: VariantTagOff},
