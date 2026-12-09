@@ -40,7 +40,14 @@ The editor is the first of these that is set:
 Formatting is optional and off by default.
 With `enabled = true` under `[formatter]`, `commit` runs the formatter on the entry after appending the message.
 If the formatter is not installed, `commit` prints a warning and carries on.
-If the formatter runs and exits with an error, the entry is put back as it was and nothing is committed.
+If the formatter runs and exits with an error, `on_failure` decides what happens:
+
+| `on_failure` | Result |
+|---|---|
+| `"abort"` (default) | the entry is put back as it was and nothing is committed |
+| `"warn"` | the error is printed and the entry is committed as the formatter left it |
+
+`"warn"` suits a tool like `markdownlint-cli2 --fix`, which fixes what it can and then exits with an error for whatever it could not fix.
 
 ## Update notice
 

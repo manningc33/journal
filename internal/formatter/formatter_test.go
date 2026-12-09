@@ -2,6 +2,7 @@ package formatter
 
 import (
 	"context"
+	"errors"
 	"io"
 	"os"
 	"path/filepath"
@@ -50,6 +51,34 @@ func TestRunSkipsWhenMissing(t *testing.T) {
 	}
 	if !strings.Contains(buf.String(), "skipping formatting") {
 		t.Errorf("expected warning, got %q", buf.String())
+	}
+}
+
+func TestRunFailure(t *testing.T) {
+	failing := func() *run.Fake {
+		return &run.Fake{Handler: func(run.Call) ([]byte, error) { return []byte("MD999"), errors.New("exit status 1") }}
+	}
+	cfg := config.FormatterConfig{Enabled: true, Cmd: "fmtr", OnFailure: config.OnFailureAbort}
+
+	var buf strings.Builder
+	err := Run(context.Background(), &buf, failing(), cfg, "x.md")
+	if err == nil || err.Error() != "format x.md: exit status 1: MD999" || buf.Len() != 0 {
+		t.Errorf("abort: error = %v, output = %q", err, buf.String())
+	}
+
+	cfg.OnFailure = config.OnFailureWarn
+	if err := Run(context.Background(), &buf, failing(), cfg, "x.md"); err != nil {
+		t.Fatalf("warn: %v", err)
+	}
+	if got, want := buf.String(), "! warning: format x.md: exit status 1: MD999\n"; got != want {
+		t.Errorf("warn: output = %q, want %q", got, want)
+	}
+
+	// Ctrl-C during the formatter still stops the commit.
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if err := Run(ctx, io.Discard, failing(), cfg, "x.md"); err == nil {
+		t.Error("warn: a cancelled run was downgraded to a warning")
 	}
 }
 

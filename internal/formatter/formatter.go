@@ -13,6 +13,7 @@ import (
 
 // Run formats file in place. Formatting is optional: it does nothing unless
 // cfg.Enabled, and a formatter that is not installed is skipped with a warning.
+// A formatter that fails is an error unless cfg.OnFailure is "warn".
 func Run(ctx context.Context, w io.Writer, r run.Runner, cfg config.FormatterConfig, file string) error {
 	if !cfg.Enabled {
 		return nil
@@ -26,7 +27,13 @@ func Run(ctx context.Context, w io.Writer, r run.Runner, cfg config.FormatterCon
 
 	args := append(append([]string{}, cfg.Args...), file)
 	if out, err := r.Capture(ctx, bin, args...); err != nil {
-		return fmt.Errorf("format %s: %w: %s", file, err, out)
+		err = fmt.Errorf("format %s: %w: %s", file, err, out)
+		// A cancelled run (Ctrl-C) is never downgraded to a warning.
+		if cfg.OnFailure != config.OnFailureWarn || ctx.Err() != nil {
+			return err
+		}
+		fmt.Fprintf(w, "! warning: %v\n", err)
+		return nil
 	}
 	fmt.Fprintf(w, "✓ formatted with %s\n", cfg.Cmd)
 	return nil

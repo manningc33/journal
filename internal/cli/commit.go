@@ -26,7 +26,8 @@ func newCommitCmd(a App) *cobra.Command {
 file's path.
 
 Formatting is optional: with [formatter] enabled in the config, the entry is
-run through the formatter before it is committed.
+run through the formatter before it is committed. If the formatter fails,
+nothing is committed, unless on_failure = "warn" is set.
 
 Both arguments are optional:
   - With no file, today's entry is committed. If today has several entries,
