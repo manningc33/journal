@@ -277,22 +277,6 @@ func TestExampleMatchesDefaults(t *testing.T) {
 	}
 }
 
-func TestExampleWithDir(t *testing.T) {
-	for _, dir := range []string{"/srv/notes", `C:\Users\me\my "journal"`, "/tmp/it's here"} {
-		path := filepath.Join(t.TempDir(), "config.toml")
-		if err := os.WriteFile(path, []byte(ExampleWithDir(dir)), 0o644); err != nil {
-			t.Fatal(err)
-		}
-		cfg, err := Load(path, func(string) string { return "" })
-		if err != nil {
-			t.Fatalf("%s: %v", dir, err)
-		}
-		if cfg.JournalDir != filepath.Clean(dir) {
-			t.Errorf("journal_dir = %q, want %q", cfg.JournalDir, dir)
-		}
-	}
-}
-
 // Unset editor args and an empty list must stay distinct.
 func TestTOMLRoundTrips(t *testing.T) {
 	noEnv := func(string) string { return "" }

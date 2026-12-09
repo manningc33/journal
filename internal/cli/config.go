@@ -2,7 +2,10 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 
 	"github.com/spf13/cobra"
 
@@ -98,4 +101,32 @@ func (a App) configEdit(ctx context.Context) error {
 	}
 	a.done("config %s is valid", path)
 	return nil
+}
+
+func (a App) done(format string, args ...any) {
+	fmt.Fprintf(a.Out, "✓ "+format+"\n", args...)
+}
+
+func exists(path string) (bool, error) {
+	_, err := os.Stat(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return false, nil
+	}
+	return err == nil, err
+}
+
+// writeNewFile never overwrites an existing file.
+func writeNewFile(path, body string) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+	if err != nil {
+		return err
+	}
+	if _, err := f.WriteString(body); err != nil {
+		_ = f.Close()
+		return err
+	}
+	return f.Close()
 }

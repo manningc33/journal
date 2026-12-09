@@ -90,10 +90,6 @@ var example string
 // Example is the commented starter config. Every value in it is the built-in default.
 func Example() string { return example }
 
-func ExampleWithDir(dir string) string {
-	return strings.Replace(example, `journal_dir = "~/journal"`, tomlLine("journal_dir", dir), 1)
-}
-
 func DefaultPath(getenv func(string) string) string {
 	dir := getenv("XDG_CONFIG_HOME")
 	if dir == "" {

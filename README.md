@@ -28,7 +28,6 @@ make install
 ## Usage
 
 ```bash
-journal init [dir]            # one-time setup: journal dir, git repo, starter config
 journal today                 # open today's entry (creating it if needed)
 journal today -1              # open yesterday's entry (-N = N days ago)
 journal today -n              # add another entry for today (28-sun2.md, ...)
@@ -46,14 +45,13 @@ journal help [command]
 ### Getting started
 
 ```bash
-journal init ~/journal   # creates the directory, runs git init, writes a commented config
+git init ~/journal       # the journal is a plain git repository
 journal doctor           # confirms the editor, git and linter are found
 journal today            # write
 journal commit first entry
 ```
 
-`init` skips whatever is already in place, so it is safe to run again.
-It never overwrites a config or re-initializes a repository.
+To keep the journal somewhere else, set `journal_dir` with `journal config edit`.
 
 The full command reference is in [`docs/cli`](docs/cli/journal.md).
 
@@ -100,7 +98,7 @@ Without it, the built-in defaults reproduce the original scripts exactly - only
 `journal_dir` (default `~/journal`) typically needs setting. See
 [`config.example.toml`](internal/config/config.example.toml) for every option, including the
 strftime-style date formats and the editor/linter commands.
-`journal init` and `journal config edit` write that file as your starter config.
+`journal config edit` writes that file as your starter config.
 `journal config show` prints the configuration in effect, and `journal config path` says which file is read.
 In a date format, only `%` specifiers are replaced.
 Any other text, digits and words like "Monday" included, is kept as written.

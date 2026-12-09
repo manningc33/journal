@@ -54,7 +54,7 @@ env HOME=$WORK/home
 env USERPROFILE=$WORK/home
 ! exec journal doctor
 stdout '^✓ config: .*missing.toml not found, using the defaults$'
-stdout '^✗ journal dir: .*home.journal does not exist \(run .journal init.\)$'
+stdout '^✗ journal dir: .*home.journal does not exist \(run .git init .*home.journal.\)$'
 
 -- config.toml --
 journal_dir = "$WORK/journal"

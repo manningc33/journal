@@ -31,9 +31,9 @@ The golangci-lint version is pinned in `.golangci-lint-version`, read by both th
 
 ## Architecture
 
-Single binary built on cobra, with `today` / `open` / `commit` / `init` / `doctor` / `config` / `version` subcommands.
+Single binary built on cobra, with `today` / `open` / `commit` / `doctor` / `config` / `update` / `version` subcommands.
 The entrypoint (`cmd/journal`) and `internal/cli` only parse args and orchestrate.
-`internal/cli` has one file per command (`today.go`, `open.go`, `commit.go`, `init.go`, `doctor.go`, `config.go`, `version.go`), each a `newXCmd(a App)` constructor registered in `NewRootCmd` (`cli.go`).
+`internal/cli` has one file per command (`today.go`, `open.go`, `commit.go`, `doctor.go`, `config.go`, `update.go`, `version.go`), each a `newXCmd(a App)` constructor registered in `NewRootCmd` (`cli.go`).
 `-N` is not a real flag, so `today` and `open` disable cobra's flag parsing and handle their args themselves.
 `today` is a shortcut over `App.openEntry` in `open.go`; the two must stay byte-identical for the same day.
 `commit [file] [message]`: `splitCommitArgs` decides whether the first argument is the file, `todaysEntry` picks the default entry, and `editMessage` reads the message from the editor.
@@ -48,7 +48,7 @@ All logic lives in small, single-purpose packages:
   `DateFromPath` validates a path by **re-deriving the canonical path from the parsed date and comparing** - this is the layout check (`datefmt.Parse` is lenient about case, spaces and impossible dates, so don't rely on it alone; see the round-trip instead).
   `Format.Validate` runs that same check over sample dates, so a format that loads is one every date round-trips through.
 - `internal/config` - loads TOML over `Defaults()` (which encodes the original scripts' behavior); a missing file is not an error.
-  `config.example.toml` lives here and is embedded (`config.Example`): it is the README's reference, the starter config `init` and `config edit` write, and a test asserts it equals the defaults.
+  `config.example.toml` lives here and is embedded (`config.Example`): it is the README's reference, the starter config `config edit` writes, and a test asserts it equals the defaults.
   `Config.TOML` renders the config for `config show`; when adding a setting, add it there, to the example and to the struct.
   **All config validation happens in `config.Load`**: unknown keys, the sanity checks in `Config.validate`, and `entry.Format.Validate`.
   Errors read `config <path>: <key>: <problem>`.
@@ -98,7 +98,7 @@ All logic lives in small, single-purpose packages:
   Any failure after the append must restore the file's original bytes and leave the index as it was, so a rerun appends the message once.
   Add a case to `commit_scope.txtar` or `commit_retry.txtar` when touching this.
   The message, when it comes from the editor, is read before the append.
-- `init` and `config edit` never overwrite an existing config, and `init` never re-initializes a repository.
+- `config edit` never overwrites an existing config.
 - After adding or changing a command, flag or help text, run `make docs` and `go test ./internal/cli -update`.
   Tests fail if `docs/cli` or the help golden files in `internal/cli/testdata` are out of date.
 - Module path is `github.com/manningc33/journal`.

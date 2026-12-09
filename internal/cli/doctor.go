@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 
 	"github.com/spf13/cobra"
 
@@ -100,7 +101,7 @@ func (a App) doctor(ctx context.Context) error {
 	dirOK := false
 	switch info, err := os.Stat(cfg.JournalDir); {
 	case errors.Is(err, os.ErrNotExist):
-		r.fail("journal dir", "%s does not exist (run `journal init`)", cfg.JournalDir)
+		r.fail("journal dir", "%s does not exist (run `git init %s`)", cfg.JournalDir, cfg.JournalDir)
 	case err != nil:
 		r.fail("journal dir", "%v", err)
 	case !info.IsDir():
@@ -173,4 +174,29 @@ func (r *report) result() error {
 		return errors.New("1 check failed")
 	}
 	return fmt.Errorf("%d checks failed", r.failed)
+}
+
+func (a App) parentRepo(ctx context.Context, dir string) string {
+	repo, err := vcs.Open(ctx, a.Runner, dir)
+	if err != nil {
+		return ""
+	}
+	root := repo.Root(ctx)
+	if root == "" || samePath(root, dir) {
+		return ""
+	}
+	return root
+}
+
+func samePath(a, b string) bool {
+	clean := func(p string) string {
+		if abs, err := filepath.Abs(p); err == nil {
+			p = abs
+		}
+		if resolved, err := filepath.EvalSymlinks(p); err == nil {
+			p = resolved
+		}
+		return filepath.Clean(p)
+	}
+	return clean(a) == clean(b)
 }

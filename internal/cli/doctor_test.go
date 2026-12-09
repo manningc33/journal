@@ -1,12 +1,26 @@
 package cli
 
 import (
+	"bytes"
 	"context"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/manningc33/journal/internal/run"
 )
+
+func freshApp(t *testing.T) (app App, cfgPath string, out *bytes.Buffer, fake *run.Fake) {
+	t.Helper()
+	cfgPath = filepath.Join(t.TempDir(), "conf", "journal", "config.toml")
+	out = &bytes.Buffer{}
+	fake = &run.Fake{}
+	app = App{Out: out, Err: out, Runner: fake, ConfigPath: cfgPath, Now: func() time.Time { return testNow }}
+	return app, cfgPath, out, fake
+}
 
 func writeConfig(t *testing.T, path, body string) {
 	t.Helper()
@@ -19,12 +33,15 @@ func writeConfig(t *testing.T, path, body string) {
 }
 
 func TestDoctorHealthy(t *testing.T) {
-	app, cfgPath, out, _ := freshApp(t)
+	app, cfgPath, out, fake := freshApp(t)
 	dir := t.TempDir()
-	if err := app.Run(context.Background(), []string{"init", dir}); err != nil {
-		t.Fatal(err)
+	writeConfig(t, cfgPath, "journal_dir = '"+dir+"'\n")
+	fake.Handler = func(c run.Call) ([]byte, error) {
+		if slices.Contains(c.Args, "--is-inside-work-tree") {
+			return []byte("true\n"), nil
+		}
+		return nil, nil
 	}
-	out.Reset()
 	if err := app.Run(context.Background(), []string{"doctor"}); err != nil {
 		t.Fatalf("doctor failed: %v\n%s", err, out)
 	}
@@ -55,7 +72,7 @@ func TestDoctorWithoutConfigUsesDefaults(t *testing.T) {
 	}
 	for _, want := range []string{
 		"✓ config: " + cfgPath + " not found, using the defaults\n",
-		"✗ journal dir: " + filepath.Join(home, "journal") + " does not exist (run `journal init`)\n",
+		"✗ journal dir: " + filepath.Join(home, "journal") + " does not exist (run `git init " + filepath.Join(home, "journal") + "`)\n",
 		"! git repository: not checked, the journal dir is missing\n",
 	} {
 		if !strings.Contains(out.String(), want) {
