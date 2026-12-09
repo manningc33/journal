@@ -28,6 +28,8 @@ If the workflow fails after the tag was pushed, delete the tag, fix the problem 
 git push --delete origin vX.Y.Z
 ```
 
+If the failed run got as far as creating the release page, delete that too, with `gh release delete vX.Y.Z`.
+
 ## Trying it locally
 
 | Command | What it does |

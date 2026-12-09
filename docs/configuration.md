@@ -5,7 +5,7 @@ Without it, the built-in defaults apply, and usually only `journal_dir` (default
 
 [`config.example.toml`](../internal/config/config.example.toml) is the reference: it lists every setting with its default and explains it, including the date format specifiers.
 `journal config edit` writes that file as your starter config.
-This page covers only what the example does not.
+This page covers where the file lives and how a few of the settings behave.
 
 ## Where the file is
 
