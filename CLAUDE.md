@@ -8,7 +8,7 @@ A Go CLI (`journal`) for terminal journaling - a rewrite of two original Bash
 scripts (`today.sh` / `jcommit.sh`). Their on-disk layout and formatting (path,
 header, commit message) were deliberate and must be preserved byte-for-byte;
 they now live as defaults in `internal/config`, overridable via config.
-The one deliberate departure: linting on `commit` is off by default.
+The one deliberate departure: formatting the entry on `commit` is off by default.
 
 ## Commands
 
@@ -54,7 +54,7 @@ All logic lives in small, single-purpose packages:
   **All config validation happens in `config.Load`**: unknown keys, the sanity checks in `Config.validate`, and `entry.Format.Validate`.
   Errors read `config <path>: <key>: <problem>`.
   `config` imports `entry`, never the other way round.
-- `internal/editor`, `internal/linter`, `internal/vcs` - the three side effects.
+- `internal/editor`, `internal/formatter`, `internal/vcs` - the three side effects.
   `editor.Command` picks the editor: `[editor] cmd`, then `$VISUAL`, then `$EDITOR`, then `nvim`.
   With `[editor] args` unset, only editors in its `plusLine` list get `+{line}`.
   Files that are not entries (the commit message, the config) open through `editor.OpenPlain`, which adds no cursor line.
@@ -79,7 +79,7 @@ All logic lives in small, single-purpose packages:
   To cover a new behavior, add a `.txtar` file there: commands at the top, input and expected files below.
   Run one with `go test ./cmd/journal -run 'TestScripts/<file name without .txtar>'`.
 - In a script, `journal` is the real CLI with its clock read from `JOURNAL_TEST_NOW` (RFC 3339, defaults to the parity example).
-  `nvim` (the default editor, faked), `fake-editor` and `fake-linter` record their arguments to `$WORK/editor.log` and `$WORK/linter.log`.
+  `nvim` (the default editor, faked), `fake-editor` and `fake-formatter` record their arguments to `$WORK/editor.log` and `$WORK/formatter.log`.
   Set `FAKE_EDITOR_SAVES` to a file and the fake editors save its contents over the file they are opened on, which is how a script "types" a commit message or a config.
   Write expected paths with `${/}` and compare with `cmpenv`, because CI also runs on Windows.
 - CI runs the tests on Linux, macOS and Windows.

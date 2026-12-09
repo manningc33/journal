@@ -8,7 +8,7 @@
 # `date +...`.
 #
 # This file reproduces the original today.sh / jcommit.sh setup, except that
-# linting is off until you enable it.
+# the formatter is off until you enable it.
 
 # Root directory under which dated entries are stored. ~ and $ENV are expanded.
 journal_dir = "~/journal"
@@ -25,8 +25,9 @@ journal_dir = "~/journal"
 # args = ["--goto", "{file}:{line}"]   # e.g. for cmd = "code"
 line = 3
 
-[linter]
-# Lints the entry on `commit`, after the message is appended. Off by default.
+[formatter]
+# Optional. When enabled, `commit` runs this on the entry after appending the
+# message. If it exits with an error, the entry is restored and not committed.
 enabled = false
 cmd     = "markdownlint-cli2"
 args    = ["--fix"]

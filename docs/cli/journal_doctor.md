@@ -1,6 +1,6 @@
 ## journal doctor
 
-Check that the config, journal directory, git, editor and linter are in order
+Check that the config, journal directory, git, editor and formatter are in order
 
 ### Synopsis
 

@@ -45,12 +45,12 @@ stderr 'commit.variant_tag: must be "off", "index" or "fraction", got "count"'
 -- config.toml --
 journal_dir = "$WORK/journal"
 
-[linter]
+[formatter]
 enabled = false
 -- index.toml --
 journal_dir = "$WORK/journal"
 
-[linter]
+[formatter]
 enabled = false
 
 [commit]
@@ -58,7 +58,7 @@ variant_tag = "index"
 -- fraction.toml --
 journal_dir = "$WORK/journal"
 
-[linter]
+[formatter]
 enabled = false
 
 [commit]
@@ -66,7 +66,7 @@ variant_tag = "fraction"
 -- bad.toml --
 journal_dir = "$WORK/journal"
 
-[linter]
+[formatter]
 enabled = false
 
 [commit]

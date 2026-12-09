@@ -18,12 +18,12 @@ import (
 )
 
 type Config struct {
-	JournalDir string       `toml:"journal_dir"`
-	Editor     EditorConfig `toml:"editor"`
-	Linter     LinterConfig `toml:"linter"`
-	Format     FormatConfig `toml:"format"`
-	Commit     CommitConfig `toml:"commit"`
-	Update     UpdateConfig `toml:"update"`
+	JournalDir string          `toml:"journal_dir"`
+	Editor     EditorConfig    `toml:"editor"`
+	Formatter  FormatterConfig `toml:"formatter"`
+	Format     FormatConfig    `toml:"format"`
+	Commit     CommitConfig    `toml:"commit"`
+	Update     UpdateConfig    `toml:"update"`
 }
 
 type EditorConfig struct {
@@ -35,7 +35,7 @@ type EditorConfig struct {
 	Line int      `toml:"line"`
 }
 
-type LinterConfig struct {
+type FormatterConfig struct {
 	Enabled bool     `toml:"enabled"`
 	Cmd     string   `toml:"cmd"`
 	Args    []string `toml:"args"`
@@ -72,7 +72,7 @@ func Defaults() Config {
 	return Config{
 		JournalDir: "~/journal",
 		Editor:     EditorConfig{Line: 3},
-		Linter: LinterConfig{
+		Formatter: FormatterConfig{
 			Enabled:      false,
 			Cmd:          "markdownlint-cli2",
 			Args:         []string{"--fix"},
@@ -122,7 +122,7 @@ func Load(path string, getenv func(string) string) (Config, error) {
 
 	// Expand first, so a journal_dir that is only an unset $VAR is caught.
 	cfg.JournalDir = cleanPath(expandPath(cfg.JournalDir, getenv))
-	cfg.Linter.FallbackPath = cleanPath(expandPath(cfg.Linter.FallbackPath, getenv))
+	cfg.Formatter.FallbackPath = cleanPath(expandPath(cfg.Formatter.FallbackPath, getenv))
 	if err := cfg.validate(); err != nil {
 		return fail(err)
 	}
@@ -155,8 +155,8 @@ func (c Config) validate() error {
 		return errors.New("journal_dir: must be set")
 	case c.Editor.Line < 1:
 		return fmt.Errorf("editor.line: must be 1 or greater, got %d", c.Editor.Line)
-	case c.Linter.Enabled && strings.TrimSpace(c.Linter.Cmd) == "":
-		return errors.New("linter.cmd: must be set when linter.enabled is true")
+	case c.Formatter.Enabled && strings.TrimSpace(c.Formatter.Cmd) == "":
+		return errors.New("formatter.cmd: must be set when formatter.enabled is true")
 	}
 	switch c.Commit.VariantTag {
 	case VariantTagOff, VariantTagIndex, VariantTagFraction:

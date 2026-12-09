@@ -3,10 +3,10 @@ exec git init -q -b main journal
 exec journal doctor
 cmpenv stdout want-healthy.txt
 
-# Warnings alone do not fail: a missing linter only means commit skips linting.
-env JOURNAL_CONFIG=$WORK/no-linter.toml
+# Warnings alone do not fail: a missing formatter only means commit skips formatting.
+env JOURNAL_CONFIG=$WORK/no-formatter.toml
 exec journal doctor
-stdout '^! linter: no-such-linter not found on PATH or at the fallback path; commit will skip linting$'
+stdout '^! formatter: no-such-formatter not found on PATH or at the fallback path; commit will skip formatting$'
 
 # The editor line says where the editor came from.
 env JOURNAL_CONFIG=$WORK/config.toml
@@ -59,15 +59,15 @@ stdout '^✗ journal dir: .*home.journal does not exist \(run .git init .*home.j
 -- config.toml --
 journal_dir = "$WORK/journal"
 
-[linter]
+[formatter]
 enabled = true
-cmd = "fake-linter"
--- no-linter.toml --
+cmd = "fake-formatter"
+-- no-formatter.toml --
 journal_dir = "$WORK/journal"
 
-[linter]
+[formatter]
 enabled = true
-cmd = "no-such-linter"
+cmd = "no-such-formatter"
 fallback_path = ""
 -- broken.toml --
 journal_dir = "$WORK/plain"
@@ -75,12 +75,12 @@ journal_dir = "$WORK/plain"
 [editor]
 cmd = "no-such-editor"
 
-[linter]
+[formatter]
 enabled = false
 -- nested.toml --
 journal_dir = "$WORK/journal/nested"
 
-[linter]
+[formatter]
 enabled = false
 -- invalid.toml --
 journal_dirr = "x"
@@ -93,7 +93,7 @@ not a repository
 ✓ journal dir: $WORK${/}journal
 ✓ git repository: $WORK${/}journal
 ✓ editor: nvim (the fallback, since the config, $$VISUAL and $$EDITOR name none)
-✓ linter: fake-linter (found on PATH)
+✓ formatter: fake-formatter (found on PATH)
 -- want-broken.txt --
 ✓ config: $WORK${/}broken.toml
 ✓ git: found on PATH
@@ -101,4 +101,4 @@ not a repository
 ✓ journal dir: $WORK${/}plain
 ✗ git repository: $WORK${/}plain is not a git repository (run `git init` there first)
 ✗ editor: no-such-editor (from the config) not found on PATH
-✓ linter: disabled
+✓ formatter: disabled

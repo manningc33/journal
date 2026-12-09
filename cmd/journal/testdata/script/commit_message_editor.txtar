@@ -55,7 +55,7 @@ stderr 'is not a valid journal entry'
 -- config.toml --
 journal_dir = "$WORK/journal"
 
-[linter]
+[formatter]
 enabled = false
 -- explicit.toml --
 journal_dir = "$WORK/journal"
@@ -64,7 +64,7 @@ journal_dir = "$WORK/journal"
 cmd = "fake-editor"
 args = ["--wait", "+{line}"]
 
-[linter]
+[formatter]
 enabled = false
 -- msg-1.txt --
 # a comment

@@ -46,7 +46,7 @@ stderr '^error: open takes one date'
 -- config.toml --
 journal_dir = "$WORK/journal"
 
-[linter]
+[formatter]
 enabled = false
 -- want-yesterday.md --
 # june 27, 2026 (saturday 16:43)

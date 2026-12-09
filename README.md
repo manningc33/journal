@@ -35,7 +35,7 @@ journal open <date>           # any day: yesterday, tomorrow, 2026-06-28, -3
 journal commit <msg>          # append <msg> to today's entry and git-commit it
 journal commit <file> <msg>   # the same for the entry you name
 journal commit                # write the message in your editor
-journal doctor                # check the config, journal dir, git, editor and linter
+journal doctor                # check the config, journal dir, git, editor and formatter
 journal config path|show|edit # locate, print or edit the configuration
 journal update                # install the latest release (--check only reports)
 journal version
@@ -46,7 +46,7 @@ journal help [command]
 
 ```bash
 git init ~/journal       # the journal is a plain git repository
-journal doctor           # confirms the editor, git and linter are found
+journal doctor           # confirms the editor, git and formatter are found
 journal today            # write
 journal commit first entry
 ```
@@ -78,7 +78,7 @@ With no message, `commit` opens your editor to write one: lines starting with `#
 
 `commit` records only that one file.
 Other entries for the same day (`today -n` variants) and anything else staged or modified in the journal repository are left as they are.
-If the linter or git fails, the entry is put back as it was, so you can run the same command again.
+If the formatter or git fails, the entry is put back as it was, so you can run the same command again.
 
 With `variant_tag` set in the `[commit]` section, commits on a day with more than one entry are numbered:
 
@@ -96,9 +96,9 @@ If you commit the first entry before creating the second, the first commit has n
 Optional, at `~/.config/journal/config.toml` (or `$XDG_CONFIG_HOME/journal/`).
 Without it, the built-in defaults apply - only
 `journal_dir` (default `~/journal`) typically needs setting.
-Linting entries on `commit` is off until you set `enabled = true` under `[linter]`. See
+Formatting entries on `commit` is off until you set `enabled = true` under `[formatter]`. See
 [`config.example.toml`](internal/config/config.example.toml) for every option, including the
-strftime-style date formats and the editor/linter commands.
+strftime-style date formats and the editor/formatter commands.
 `journal config edit` writes that file as your starter config.
 `journal config show` prints the configuration in effect, and `journal config path` says which file is read.
 In a date format, only `%` specifiers are replaced.

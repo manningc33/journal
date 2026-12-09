@@ -38,7 +38,7 @@ stdout '^2026-06-27 from inside$'
 -- config.toml --
 journal_dir = "$WORK/journal"
 
-[linter]
+[formatter]
 enabled = false
 -- want-entry.md --
 # june 28, 2026 (sunday 16:43)
