@@ -1,4 +1,4 @@
-Show, locate or edit the configuration
+Show or edit the configuration
 
 Usage:
   journal config [flags]
@@ -6,7 +6,6 @@ Usage:
 
 Available Commands:
   edit        Open the config file in your editor
-  path        Print the path of the config file in use
   show        Print the effective configuration as TOML
 
 Flags:

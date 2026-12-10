@@ -311,3 +311,33 @@ func TestLoadCleansAndExpandsPaths(t *testing.T) {
 		t.Errorf("commit.formatter.cmd = %q, want %q", cfg.Commit.Formatter.Cmd, want)
 	}
 }
+
+func TestTilde(t *testing.T) {
+	home := filepath.Join(t.TempDir(), "me")
+	env := func(k string) string {
+		if k == "HOME" || k == "USERPROFILE" {
+			return home
+		}
+		return ""
+	}
+	for in, want := range map[string]string{
+		home:                                "",
+		filepath.Join(home, "journal"):      filepath.Join("~", "journal"),
+		filepath.Join(home, "a", "b.toml"):  filepath.Join("~", "a", "b.toml"),
+		home + "-other":                     home + "-other",
+		filepath.Join(t.TempDir(), "notes"): "",
+		"markdownlint-cli2":                 "markdownlint-cli2",
+		"":                                  "",
+	} {
+		if want == "" {
+			want = in
+		}
+		got := Tilde(in, env)
+		if got != want {
+			t.Errorf("Tilde(%q) = %q, want %q", in, got, want)
+		}
+		if back := expandPath(got, env); back != in {
+			t.Errorf("Tilde(%q) = %q expands back to %q", in, got, back)
+		}
+	}
+}

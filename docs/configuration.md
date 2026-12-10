@@ -17,8 +17,7 @@ This page covers where the file lives and how a few of the settings behave.
 
 | Command | What it does |
 |---|---|
-| `journal config path` | prints which file is read |
-| `journal config show` | prints the configuration in effect |
+| `journal config show` | prints which file is read and the configuration in effect |
 | `journal config edit` | opens the file in your editor, creating it from the example if it is missing |
 
 The config is checked when it loads.

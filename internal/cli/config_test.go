@@ -13,34 +13,42 @@ import (
 	"github.com/manningc33/journal/internal/run"
 )
 
-func TestConfigPath(t *testing.T) {
+// show names the file it reads, whether or not that file exists.
+func TestConfigShowNamesTheFile(t *testing.T) {
 	app, cfgPath, out, _ := freshApp(t)
-	if err := app.Run(context.Background(), []string{"config", "path"}); err != nil {
-		t.Fatal(err)
+	show := func() string {
+		t.Helper()
+		out.Reset()
+		if err := app.Run(context.Background(), []string{"config", "show"}); err != nil {
+			t.Fatal(err)
+		}
+		first, rest, _ := strings.Cut(out.String(), "\n")
+		if !strings.HasPrefix(rest, "\njournal_dir = ") {
+			t.Errorf("after the first line: %q", rest)
+		}
+		return first
 	}
-	if out.String() != cfgPath+"\n" {
-		t.Errorf("path = %q, want %q (the file does not exist yet)", out.String(), cfgPath)
+	missing := " (not found, these are the defaults)"
+	if got, want := show(), "# "+cfgPath+missing; got != want {
+		t.Errorf("first line = %q, want %q", got, want)
+	}
+	writeConfig(t, cfgPath, "journal_dir = '"+t.TempDir()+"'\n")
+	if got, want := show(), "# "+cfgPath; got != want {
+		t.Errorf("first line = %q, want %q", got, want)
 	}
 
-	// Without an explicit path it follows XDG_CONFIG_HOME, then the home dir.
+	// Without an explicit path it follows XDG_CONFIG_HOME, then the home dir,
+	// which is written as ~.
 	xdg, home := t.TempDir(), t.TempDir()
 	env := map[string]string{"XDG_CONFIG_HOME": xdg, "HOME": home, "USERPROFILE": home}
 	app.ConfigPath = ""
 	app.Getenv = func(k string) string { return env[k] }
-	out.Reset()
-	if err := app.Run(context.Background(), []string{"config", "path"}); err != nil {
-		t.Fatal(err)
-	}
-	if want := filepath.Join(xdg, "journal", "config.toml") + "\n"; out.String() != want {
-		t.Errorf("path = %q, want %q", out.String(), want)
+	if got, want := show(), "# "+filepath.Join(xdg, "journal", "config.toml")+missing; got != want {
+		t.Errorf("first line = %q, want %q", got, want)
 	}
 	delete(env, "XDG_CONFIG_HOME")
-	out.Reset()
-	if err := app.Run(context.Background(), []string{"config", "path"}); err != nil {
-		t.Fatal(err)
-	}
-	if want := filepath.Join(home, ".config", "journal", "config.toml") + "\n"; out.String() != want {
-		t.Errorf("path = %q, want %q", out.String(), want)
+	if got, want := show(), "# "+filepath.Join("~", ".config", "journal", "config.toml")+missing; got != want {
+		t.Errorf("first line = %q, want %q", got, want)
 	}
 }
 
@@ -179,7 +187,7 @@ func TestConfigNeedsASubcommand(t *testing.T) {
 	if err := app.Run(context.Background(), []string{"config"}); err != nil {
 		t.Fatal(err)
 	}
-	for _, sub := range []string{"path", "show", "edit"} {
+	for _, sub := range []string{"show", "edit"} {
 		if !strings.Contains(out.String(), "\n  "+sub+" ") {
 			t.Errorf("config help lacks %s:\n%s", sub, out)
 		}

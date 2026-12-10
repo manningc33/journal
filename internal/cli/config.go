@@ -16,7 +16,7 @@ import (
 func newConfigCmd(a App) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "config",
-		Short: "Show, locate or edit the configuration",
+		Short: "Show or edit the configuration",
 		// A bare `config` shows the help; a wrong subcommand is an error.
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if len(args) > 0 {
@@ -27,35 +27,21 @@ func newConfigCmd(a App) *cobra.Command {
 	}
 	cmd.AddCommand(
 		&cobra.Command{
-			Use:   "path",
-			Short: "Print the path of the config file in use",
-			Long: `Prints the path of the config file in use, whether or not it exists.
-
-It is $JOURNAL_CONFIG if set, else $XDG_CONFIG_HOME/journal/config.toml,
-else ~/.config/journal/config.toml.`,
-			Args:              cobra.NoArgs,
-			ValidArgsFunction: cobra.NoFileCompletions,
-			RunE: func(*cobra.Command, []string) error {
-				fmt.Fprintln(a.Out, a.configPath())
-				return nil
-			},
-		},
-		&cobra.Command{
 			Use:   "show",
 			Short: "Print the effective configuration as TOML",
 			Long: `Prints the configuration journal is using: the built-in defaults with
-the config file applied on top, and paths expanded.
+the config file applied on top. Paths under your home directory are written
+with ~.
+
+The first line is a comment naming the config file, whether or not it
+exists: $JOURNAL_CONFIG if set, else $XDG_CONFIG_HOME/journal/config.toml,
+else ~/.config/journal/config.toml.
 
 The output is valid TOML and can be saved as a config file.`,
 			Args:              cobra.NoArgs,
 			ValidArgsFunction: cobra.NoFileCompletions,
 			RunE: func(*cobra.Command, []string) error {
-				cfg, err := a.config()
-				if err != nil {
-					return err
-				}
-				fmt.Fprint(a.Out, cfg.TOML())
-				return nil
+				return a.configShow()
 			},
 		},
 		&cobra.Command{
@@ -74,6 +60,27 @@ edits are kept so you can fix it.`,
 		},
 	)
 	return cmd
+}
+
+func (a App) configShow() error {
+	cfg, err := a.config()
+	if err != nil {
+		return err
+	}
+	path := a.configPath()
+	have, err := exists(path)
+	if err != nil {
+		return err
+	}
+	note := ""
+	if !have {
+		note = " (not found, these are the defaults)"
+	}
+	// Shown with ~, which loads back as the same paths.
+	cfg.JournalDir = config.Tilde(cfg.JournalDir, a.getenv)
+	cfg.Commit.Formatter.Cmd = config.Tilde(cfg.Commit.Formatter.Cmd, a.getenv)
+	fmt.Fprintf(a.Out, "# %s%s\n\n%s", config.Tilde(path, a.getenv), note, cfg.TOML())
+	return nil
 }
 
 func (a App) configEdit(ctx context.Context) error {

@@ -209,6 +209,16 @@ func expandPath(p string, getenv func(string) string) string {
 	return p
 }
 
+// Tilde is the reverse of the ~ expansion Load does, for showing paths: a path
+// under the home directory is written with ~, and it loads back the same.
+func Tilde(p string, getenv func(string) string) string {
+	h := home(getenv)
+	if rest, ok := strings.CutPrefix(p, h+string(filepath.Separator)); ok && h != "" {
+		return filepath.Join("~", rest)
+	}
+	return p
+}
+
 func home(getenv func(string) string) string {
 	key := "HOME"
 	if runtime.GOOS == "windows" {
