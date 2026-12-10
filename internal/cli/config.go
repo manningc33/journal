@@ -30,18 +30,20 @@ func newConfigCmd(a App) *cobra.Command {
 			Use:   "show",
 			Short: "Print the effective configuration as TOML",
 			Long: `Prints the configuration journal is using: the built-in defaults with
-the config file applied on top. Paths are shown as the file has them, with
-~ and $ENV unexpanded; journal doctor shows where they point.
+the config file applied on top, and paths expanded.
 
-The first line is a comment naming the config file, whether or not it
-exists: $JOURNAL_CONFIG if set, else $XDG_CONFIG_HOME/journal/config.toml,
-else ~/.config/journal/config.toml.
+The first line is a comment naming the config file.
 
 The output is valid TOML and can be saved as a config file.`,
 			Args:              cobra.NoArgs,
 			ValidArgsFunction: cobra.NoFileCompletions,
 			RunE: func(*cobra.Command, []string) error {
-				return a.configShow()
+				cfg, err := a.config()
+				if err != nil {
+					return err
+				}
+				fmt.Fprintf(a.Out, "# %s\n\n%s", a.configPath(), cfg.TOML())
+				return nil
 			},
 		},
 		&cobra.Command{
@@ -60,24 +62,6 @@ edits are kept so you can fix it.`,
 		},
 	)
 	return cmd
-}
-
-func (a App) configShow() error {
-	path := a.configPath()
-	cfg, err := config.AsWritten(path, a.getenv)
-	if err != nil {
-		return err
-	}
-	have, err := exists(path)
-	if err != nil {
-		return err
-	}
-	note := ""
-	if !have {
-		note = " (not found, these are the defaults)"
-	}
-	fmt.Fprintf(a.Out, "# %s%s\n\n%s", path, note, cfg.TOML())
-	return nil
 }
 
 func (a App) configEdit(ctx context.Context) error {

@@ -114,21 +114,9 @@ func DefaultPath(getenv func(string) string) string {
 
 // A missing file is not an error: the defaults are used.
 func Load(path string, getenv func(string) string) (Config, error) {
-	_, cfg, err := load(path, getenv)
-	return cfg, err
-}
-
-// AsWritten is Load with the paths left as the file has them: ~ and $ENV are
-// not expanded. The config is validated all the same.
-func AsWritten(path string, getenv func(string) string) (Config, error) {
-	written, _, err := load(path, getenv)
-	return written, err
-}
-
-func load(path string, getenv func(string) string) (written, cfg Config, err error) {
-	cfg = Defaults()
-	fail := func(err error) (Config, Config, error) {
-		return cfg, cfg, fmt.Errorf("config %s: %w", path, err)
+	cfg := Defaults()
+	fail := func(err error) (Config, error) {
+		return cfg, fmt.Errorf("config %s: %w", path, err)
 	}
 	if _, err := os.Stat(path); err == nil {
 		md, err := toml.DecodeFile(path, &cfg)
@@ -145,7 +133,6 @@ func load(path string, getenv func(string) string) (written, cfg Config, err err
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return fail(err)
 	}
-	written = cfg
 
 	// Expand first, so a journal_dir that is only an unset $VAR is caught.
 	cfg.JournalDir = cleanPath(expandPath(cfg.JournalDir, getenv))
@@ -153,7 +140,7 @@ func load(path string, getenv func(string) string) (written, cfg Config, err err
 	if err := cfg.validate(); err != nil {
 		return fail(err)
 	}
-	return written, cfg, nil
+	return cfg, nil
 }
 
 // A misspelt table is reported once, not again for each key inside it.

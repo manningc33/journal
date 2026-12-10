@@ -311,31 +311,3 @@ func TestLoadCleansAndExpandsPaths(t *testing.T) {
 		t.Errorf("commit.formatter.cmd = %q, want %q", cfg.Commit.Formatter.Cmd, want)
 	}
 }
-
-func TestAsWrittenKeepsPathsUnexpanded(t *testing.T) {
-	home := t.TempDir()
-	setHome(t, home)
-	path := filepath.Join(t.TempDir(), "config.toml")
-	body := "journal_dir = \"~/notes/\"\n[commit.formatter]\ncmd = \"~/bin/fmtr\"\n"
-	if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	got, err := AsWritten(path, os.Getenv)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got.JournalDir != "~/notes/" || got.Commit.Formatter.Cmd != "~/bin/fmtr" {
-		t.Errorf("as written = %q, %q", got.JournalDir, got.Commit.Formatter.Cmd)
-	}
-	if got.Commit.Date != "%Y-%m-%d" {
-		t.Errorf("defaults are not filled in: %q", got.Commit.Date)
-	}
-
-	// It validates like Load.
-	if err := os.WriteFile(path, []byte("nope = 1\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := AsWritten(path, os.Getenv); err == nil || !strings.Contains(err.Error(), "unknown key: nope") {
-		t.Errorf("error = %v", err)
-	}
-}

@@ -2,7 +2,7 @@
 # exists.
 env JOURNAL_CONFIG=$WORK/conf/config.toml
 exec journal config show
-stdout '^# .*conf.config\.toml \(not found, these are the defaults\)$'
+stdout '^# .*conf.config\.toml$'
 stdout '^numbering = "off"$'
 ! exists conf/config.toml
 
@@ -10,7 +10,7 @@ stdout '^numbering = "off"$'
 env JOURNAL_CONFIG=
 env XDG_CONFIG_HOME=$WORK/xdg
 exec journal config show
-stdout '^# .*xdg.journal.config\.toml \(not found, these are the defaults\)$'
+stdout '^# .*xdg.journal.config\.toml$'
 env JOURNAL_CONFIG=$WORK/conf/config.toml
 
 # config edit creates the file from the starter config and checks the result.

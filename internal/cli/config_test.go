@@ -28,8 +28,7 @@ func TestConfigShowNamesTheFile(t *testing.T) {
 		}
 		return first
 	}
-	missing := " (not found, these are the defaults)"
-	if got, want := show(), "# "+cfgPath+missing; got != want {
+	if got, want := show(), "# "+cfgPath; got != want {
 		t.Errorf("first line = %q, want %q", got, want)
 	}
 	writeConfig(t, cfgPath, "journal_dir = '"+t.TempDir()+"'\n")
@@ -42,11 +41,11 @@ func TestConfigShowNamesTheFile(t *testing.T) {
 	env := map[string]string{"XDG_CONFIG_HOME": xdg, "HOME": home, "USERPROFILE": home}
 	app.ConfigPath = ""
 	app.Getenv = func(k string) string { return env[k] }
-	if got, want := show(), "# "+filepath.Join(xdg, "journal", "config.toml")+missing; got != want {
+	if got, want := show(), "# "+filepath.Join(xdg, "journal", "config.toml"); got != want {
 		t.Errorf("first line = %q, want %q", got, want)
 	}
 	delete(env, "XDG_CONFIG_HOME")
-	if got, want := show(), "# "+filepath.Join(home, ".config", "journal", "config.toml")+missing; got != want {
+	if got, want := show(), "# "+filepath.Join(home, ".config", "journal", "config.toml"); got != want {
 		t.Errorf("first line = %q, want %q", got, want)
 	}
 }
