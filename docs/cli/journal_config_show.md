@@ -5,8 +5,8 @@ Print the effective configuration as TOML
 ### Synopsis
 
 Prints the configuration journal is using: the built-in defaults with
-the config file applied on top. Paths under your home directory are written
-with ~.
+the config file applied on top. Paths are shown as the file has them, with
+~ and $ENV unexpanded; journal doctor shows where they point.
 
 The first line is a comment naming the config file, whether or not it
 exists: $JOURNAL_CONFIG if set, else $XDG_CONFIG_HOME/journal/config.toml,

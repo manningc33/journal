@@ -312,32 +312,30 @@ func TestLoadCleansAndExpandsPaths(t *testing.T) {
 	}
 }
 
-func TestTilde(t *testing.T) {
-	home := filepath.Join(t.TempDir(), "me")
-	env := func(k string) string {
-		if k == "HOME" || k == "USERPROFILE" {
-			return home
-		}
-		return ""
+func TestAsWrittenKeepsPathsUnexpanded(t *testing.T) {
+	home := t.TempDir()
+	setHome(t, home)
+	path := filepath.Join(t.TempDir(), "config.toml")
+	body := "journal_dir = \"~/notes/\"\n[commit.formatter]\ncmd = \"~/bin/fmtr\"\n"
+	if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
+		t.Fatal(err)
 	}
-	for in, want := range map[string]string{
-		home:                                "",
-		filepath.Join(home, "journal"):      filepath.Join("~", "journal"),
-		filepath.Join(home, "a", "b.toml"):  filepath.Join("~", "a", "b.toml"),
-		home + "-other":                     home + "-other",
-		filepath.Join(t.TempDir(), "notes"): "",
-		"markdownlint-cli2":                 "markdownlint-cli2",
-		"":                                  "",
-	} {
-		if want == "" {
-			want = in
-		}
-		got := Tilde(in, env)
-		if got != want {
-			t.Errorf("Tilde(%q) = %q, want %q", in, got, want)
-		}
-		if back := expandPath(got, env); back != in {
-			t.Errorf("Tilde(%q) = %q expands back to %q", in, got, back)
-		}
+	got, err := AsWritten(path, os.Getenv)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.JournalDir != "~/notes/" || got.Commit.Formatter.Cmd != "~/bin/fmtr" {
+		t.Errorf("as written = %q, %q", got.JournalDir, got.Commit.Formatter.Cmd)
+	}
+	if got.Commit.Date != "%Y-%m-%d" {
+		t.Errorf("defaults are not filled in: %q", got.Commit.Date)
+	}
+
+	// It validates like Load.
+	if err := os.WriteFile(path, []byte("nope = 1\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := AsWritten(path, os.Getenv); err == nil || !strings.Contains(err.Error(), "unknown key: nope") {
+		t.Errorf("error = %v", err)
 	}
 }

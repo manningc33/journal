@@ -37,8 +37,7 @@ func TestConfigShowNamesTheFile(t *testing.T) {
 		t.Errorf("first line = %q, want %q", got, want)
 	}
 
-	// Without an explicit path it follows XDG_CONFIG_HOME, then the home dir,
-	// which is written as ~.
+	// Without an explicit path it follows XDG_CONFIG_HOME, then the home dir.
 	xdg, home := t.TempDir(), t.TempDir()
 	env := map[string]string{"XDG_CONFIG_HOME": xdg, "HOME": home, "USERPROFILE": home}
 	app.ConfigPath = ""
@@ -47,7 +46,7 @@ func TestConfigShowNamesTheFile(t *testing.T) {
 		t.Errorf("first line = %q, want %q", got, want)
 	}
 	delete(env, "XDG_CONFIG_HOME")
-	if got, want := show(), "# "+filepath.Join("~", ".config", "journal", "config.toml")+missing; got != want {
+	if got, want := show(), "# "+filepath.Join(home, ".config", "journal", "config.toml")+missing; got != want {
 		t.Errorf("first line = %q, want %q", got, want)
 	}
 }

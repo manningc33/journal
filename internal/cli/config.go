@@ -30,8 +30,8 @@ func newConfigCmd(a App) *cobra.Command {
 			Use:   "show",
 			Short: "Print the effective configuration as TOML",
 			Long: `Prints the configuration journal is using: the built-in defaults with
-the config file applied on top. Paths under your home directory are written
-with ~.
+the config file applied on top. Paths are shown as the file has them, with
+~ and $ENV unexpanded; journal doctor shows where they point.
 
 The first line is a comment naming the config file, whether or not it
 exists: $JOURNAL_CONFIG if set, else $XDG_CONFIG_HOME/journal/config.toml,
@@ -63,11 +63,11 @@ edits are kept so you can fix it.`,
 }
 
 func (a App) configShow() error {
-	cfg, err := a.config()
+	path := a.configPath()
+	cfg, err := config.AsWritten(path, a.getenv)
 	if err != nil {
 		return err
 	}
-	path := a.configPath()
 	have, err := exists(path)
 	if err != nil {
 		return err
@@ -76,10 +76,7 @@ func (a App) configShow() error {
 	if !have {
 		note = " (not found, these are the defaults)"
 	}
-	// Shown with ~, which loads back as the same paths.
-	cfg.JournalDir = config.Tilde(cfg.JournalDir, a.getenv)
-	cfg.Commit.Formatter.Cmd = config.Tilde(cfg.Commit.Formatter.Cmd, a.getenv)
-	fmt.Fprintf(a.Out, "# %s%s\n\n%s", config.Tilde(path, a.getenv), note, cfg.TOML())
+	fmt.Fprintf(a.Out, "# %s%s\n\n%s", path, note, cfg.TOML())
 	return nil
 }
 

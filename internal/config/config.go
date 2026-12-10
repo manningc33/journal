@@ -114,9 +114,21 @@ func DefaultPath(getenv func(string) string) string {
 
 // A missing file is not an error: the defaults are used.
 func Load(path string, getenv func(string) string) (Config, error) {
-	cfg := Defaults()
-	fail := func(err error) (Config, error) {
-		return cfg, fmt.Errorf("config %s: %w", path, err)
+	_, cfg, err := load(path, getenv)
+	return cfg, err
+}
+
+// AsWritten is Load with the paths left as the file has them: ~ and $ENV are
+// not expanded. The config is validated all the same.
+func AsWritten(path string, getenv func(string) string) (Config, error) {
+	written, _, err := load(path, getenv)
+	return written, err
+}
+
+func load(path string, getenv func(string) string) (written, cfg Config, err error) {
+	cfg = Defaults()
+	fail := func(err error) (Config, Config, error) {
+		return cfg, cfg, fmt.Errorf("config %s: %w", path, err)
 	}
 	if _, err := os.Stat(path); err == nil {
 		md, err := toml.DecodeFile(path, &cfg)
@@ -133,6 +145,7 @@ func Load(path string, getenv func(string) string) (Config, error) {
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return fail(err)
 	}
+	written = cfg
 
 	// Expand first, so a journal_dir that is only an unset $VAR is caught.
 	cfg.JournalDir = cleanPath(expandPath(cfg.JournalDir, getenv))
@@ -140,7 +153,7 @@ func Load(path string, getenv func(string) string) (Config, error) {
 	if err := cfg.validate(); err != nil {
 		return fail(err)
 	}
-	return cfg, nil
+	return written, cfg, nil
 }
 
 // A misspelt table is reported once, not again for each key inside it.
@@ -205,16 +218,6 @@ func expandPath(p string, getenv func(string) string) string {
 		return home(getenv)
 	case strings.HasPrefix(p, "~/"), filepath.Separator == '\\' && strings.HasPrefix(p, `~\`):
 		return filepath.Join(home(getenv), p[2:])
-	}
-	return p
-}
-
-// Tilde is the reverse of the ~ expansion Load does, for showing paths: a path
-// under the home directory is written with ~, and it loads back the same.
-func Tilde(p string, getenv func(string) string) string {
-	h := home(getenv)
-	if rest, ok := strings.CutPrefix(p, h+string(filepath.Separator)); ok && h != "" {
-		return filepath.Join("~", rest)
 	}
 	return p
 }
