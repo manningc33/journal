@@ -28,68 +28,68 @@ func TestCommand(t *testing.T) {
 		want []string
 	}{
 		{
-			name: "defaults match the original script",
+			name: "with nothing set, vi",
 			cfg:  config.Defaults().Editor,
 			env:  env(),
-			want: []string{"nvim", "+3", file},
+			want: []string{"vi", "+3", file},
 		},
 		{
 			name: "config cmd wins over the environment",
-			cfg:  config.EditorConfig{Cmd: "vim", Line: 3},
+			cfg:  config.EditorConfig{Cmd: "vim"},
 			env:  env("VISUAL", "code", "EDITOR", "nano"),
 			want: []string{"vim", "+3", file},
 		},
 		{
 			name: "VISUAL wins over EDITOR",
-			cfg:  config.EditorConfig{Line: 3},
+			cfg:  config.EditorConfig{},
 			env:  env("VISUAL", "nano", "EDITOR", "vim"),
 			want: []string{"nano", "+3", file},
 		},
 		{
 			name: "EDITOR is used when VISUAL is blank",
-			cfg:  config.EditorConfig{Line: 5},
+			cfg:  config.EditorConfig{},
 			env:  env("VISUAL", "  ", "EDITOR", "hx"),
-			want: []string{"hx", "+5", file},
+			want: []string{"hx", "+3", file},
 		},
 		{
 			name: "an editor not known to take +N gets just the file",
-			cfg:  config.EditorConfig{Line: 3},
+			cfg:  config.EditorConfig{},
 			env:  env("EDITOR", "code --wait"),
 			want: []string{"code", "--wait", file},
 		},
 		{
 			name: "environment arguments come before the line",
-			cfg:  config.EditorConfig{Line: 3},
+			cfg:  config.EditorConfig{},
 			env:  env("VISUAL", "emacsclient -t"),
 			want: []string{"emacsclient", "-t", "+3", file},
 		},
 		{
 			name: "the editor is matched by base name",
-			cfg:  config.EditorConfig{Cmd: "/usr/local/bin/NVIM.exe", Line: 3},
+			cfg:  config.EditorConfig{Cmd: "/usr/local/bin/NVIM.exe"},
 			env:  env(),
 			want: []string{"/usr/local/bin/NVIM.exe", "+3", file},
 		},
 		{
 			name: "a windows path is matched by base name",
-			cfg:  config.EditorConfig{Cmd: `C:\tools\vim.exe`, Line: 3},
+			cfg:  config.EditorConfig{Cmd: `C:\tools\vim.exe`},
 			env:  env(),
 			want: []string{`C:\tools\vim.exe`, "+3", file},
 		},
 		{
 			name: "explicit args are used as written",
-			cfg:  config.EditorConfig{Cmd: "code", Args: []string{"-g", "{file}:{line}"}, Line: 3},
+			cfg:  config.EditorConfig{Cmd: "code", Args: []string{"-g", "{file}:{line}"}},
 			env:  env(),
 			want: []string{"code", "-g", file + ":3"},
 		},
 		{
 			name: "explicit args apply to an environment editor too",
-			cfg:  config.EditorConfig{Args: []string{"--line={line}"}, Line: 7},
+			cfg:  config.EditorConfig{Args: []string{"--line={line}"}},
 			env:  env("EDITOR", "myed -x"),
-			want: []string{"myed", "-x", "--line=7", file},
+			want: []string{"myed", "-x", "--line=3", file},
 		},
 		{
 			name: "explicit empty args turn the default off",
-			cfg:  config.EditorConfig{Cmd: "nvim", Args: []string{}, Line: 3},
+			cfg:  config.EditorConfig{Cmd: "nvim", Args: []string{}},
 			env:  env(),
 			want: []string{"nvim", file},
 		},
@@ -108,7 +108,7 @@ func TestCommand(t *testing.T) {
 }
 
 func TestCommandBadEnvironment(t *testing.T) {
-	_, _, err := Command(config.EditorConfig{Line: 3}, env("EDITOR", `vim "oops`), "/x/entry.md")
+	_, _, err := Command(config.EditorConfig{}, env("EDITOR", `vim "oops`), "/x/entry.md")
 	if err == nil || !strings.Contains(err.Error(), "$EDITOR") {
 		t.Errorf("err = %v, want one naming $EDITOR", err)
 	}
@@ -123,11 +123,11 @@ func TestOpenRunsInteractively(t *testing.T) {
 		t.Fatalf("calls = %d", len(fake.Calls))
 	}
 	c := fake.Calls[0]
-	if c.Kind != "interactive" || c.Name != "nvim" || !reflect.DeepEqual(c.Args, []string{"+3", "/x/entry.md"}) {
+	if c.Kind != "interactive" || c.Name != "vi" || !reflect.DeepEqual(c.Args, []string{"+3", "/x/entry.md"}) {
 		t.Errorf("call = %+v", c)
 	}
 
-	if err := Open(context.Background(), fake, config.EditorConfig{Line: 3}, env("VISUAL", "'"), "/x/entry.md"); err == nil {
+	if err := Open(context.Background(), fake, config.EditorConfig{}, env("VISUAL", "'"), "/x/entry.md"); err == nil {
 		t.Error("expected an error for an unparsable $VISUAL")
 	}
 	if len(fake.Calls) != 1 {
@@ -209,11 +209,11 @@ func TestPlainCommand(t *testing.T) {
 		env  func(string) string
 		want []string
 	}{
-		{"default editor gets no +N", config.EditorConfig{Line: 3}, noEnv, []string{"nvim", "msg.txt"}},
-		{"explicit args keep their flags", config.EditorConfig{Cmd: "code", Args: []string{"--wait", "--goto", "{file}:{line}"}, Line: 3}, noEnv, []string{"code", "--wait", "--goto", "msg.txt:1"}},
-		{"explicit +{line} becomes +1", config.EditorConfig{Cmd: "vim", Args: []string{"+{line}"}, Line: 9}, noEnv, []string{"vim", "+1", "msg.txt"}},
-		{"empty args", config.EditorConfig{Cmd: "vim", Args: []string{}, Line: 3}, noEnv, []string{"vim", "msg.txt"}},
-		{"env args are kept", config.EditorConfig{Line: 3}, func(k string) string {
+		{"default editor gets no +N", config.EditorConfig{}, noEnv, []string{"vi", "msg.txt"}},
+		{"explicit args keep their flags", config.EditorConfig{Cmd: "code", Args: []string{"--wait", "--goto", "{file}:{line}"}}, noEnv, []string{"code", "--wait", "--goto", "msg.txt:1"}},
+		{"explicit +{line} becomes +1", config.EditorConfig{Cmd: "vim", Args: []string{"+{line}"}}, noEnv, []string{"vim", "+1", "msg.txt"}},
+		{"empty args", config.EditorConfig{Cmd: "vim", Args: []string{}}, noEnv, []string{"vim", "msg.txt"}},
+		{"env args are kept", config.EditorConfig{}, func(k string) string {
 			if k == "EDITOR" {
 				return "emacsclient -t"
 			}
@@ -236,10 +236,10 @@ func TestPlainCommand(t *testing.T) {
 	}
 
 	fake := &run.Fake{}
-	if err := OpenPlain(context.Background(), fake, config.EditorConfig{Line: 3}, noEnv, "msg.txt"); err != nil {
+	if err := OpenPlain(context.Background(), fake, config.EditorConfig{}, noEnv, "msg.txt"); err != nil {
 		t.Fatal(err)
 	}
-	if c := fake.Calls[0]; c.Kind != "interactive" || c.Name != "nvim" || !slices.Equal(c.Args, []string{"msg.txt"}) {
+	if c := fake.Calls[0]; c.Kind != "interactive" || c.Name != "vi" || !slices.Equal(c.Args, []string{"msg.txt"}) {
 		t.Errorf("OpenPlain ran %v", c)
 	}
 	if err := OpenPlain(context.Background(), fake, config.EditorConfig{}, func(string) string { return `vi "x` }, "f"); err == nil {

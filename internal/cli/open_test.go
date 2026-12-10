@@ -54,7 +54,7 @@ func TestOpenHeaders(t *testing.T) {
 		}
 		return string(body)
 	}
-	const today, past = "# june 28, 2026 (sunday 16:43)\n\n\n", "# june 26, 2026 (friday)\n\n\n"
+	const today, past = "# June 28, 2026 (Sunday 16:43)\n\n\n", "# June 26, 2026 (Friday)\n\n\n"
 	for _, args := range [][]string{{"today"}, {"open", "today"}, {"open", "-0"}, {"open", "2026-06-28"}} {
 		if got := read("2026/06-jun/28-sun.md", args...); got != today {
 			t.Errorf("journal %v wrote %q, want %q", args, got, today)

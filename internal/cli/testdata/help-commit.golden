@@ -1,7 +1,7 @@
 Appends <message> to the entry and commits it with the date taken from the
 file's path.
 
-Formatting is optional: with [formatter] enabled in the config, the entry is
+Formatting is optional: with [commit.formatter] enabled in the config, the entry is
 run through the formatter before it is committed. If the formatter fails,
 nothing is committed, unless on_failure = "warn" is set.
 

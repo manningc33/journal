@@ -43,7 +43,7 @@ func newOpenCmd(a App) *cobra.Command {
 
 A past day that has no entry is reported, not created: pass -n to create it,
 or set [open] create_past = true to always create. An entry created for a
-past day gets the [format] header_past header, which by default has no time
+past day gets the [entry] header_past header, which by default has no time
 of day. Entries are never created for a future date.`,
 		Example: `  journal open yesterday
   journal open 2026-06-28
@@ -117,7 +117,7 @@ func (a App) openEntry(ctx context.Context, date time.Time, forceNew bool) error
 		return err
 	}
 
-	e := entry.For(cfg.JournalDir, date, cfg.Format)
+	e := entry.For(cfg.JournalDir, date, cfg.Entry)
 	target := e.Path
 	if forceNew {
 		target = nextVariant(e.Dir, filepath.Base(e.Path))
@@ -133,7 +133,7 @@ func (a App) openEntry(ctx context.Context, date time.Time, forceNew bool) error
 		if err := os.MkdirAll(e.Dir, 0o755); err != nil {
 			return err
 		}
-		if err := os.WriteFile(target, []byte(e.NewContents(cfg.Format, when < 0)), 0o644); err != nil {
+		if err := os.WriteFile(target, []byte(e.NewContents(cfg.Entry, when < 0)), 0o644); err != nil {
 			return err
 		}
 	} else if err != nil {

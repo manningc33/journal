@@ -4,8 +4,6 @@ import (
 	"context"
 	"errors"
 	"io"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -41,7 +39,7 @@ func TestRunRunsWhenFound(t *testing.T) {
 
 func TestRunSkipsWhenMissing(t *testing.T) {
 	fake := &run.Fake{NotFound: map[string]bool{"markdownlint-cli2": true}}
-	cfg := config.FormatterConfig{Enabled: true, Cmd: "markdownlint-cli2", FallbackPath: "/nonexistent/bin"}
+	cfg := config.FormatterConfig{Enabled: true, Cmd: "markdownlint-cli2"}
 	var buf strings.Builder
 	if err := Run(context.Background(), &buf, fake, cfg, "x.md"); err != nil {
 		t.Fatal(err)
@@ -83,21 +81,11 @@ func TestRunFailure(t *testing.T) {
 }
 
 func TestFind(t *testing.T) {
-	fallback := filepath.Join(t.TempDir(), "fmtr")
-	if err := os.WriteFile(fallback, nil, 0o755); err != nil {
-		t.Fatal(err)
+	cfg := config.FormatterConfig{Enabled: true, Cmd: "fmtr"}
+	if path, ok := Find(&run.Fake{}, cfg); !ok || path != "/fake/bin/fmtr" {
+		t.Errorf("on PATH: %q, %v", path, ok)
 	}
-	cfg := config.FormatterConfig{Enabled: true, Cmd: "fmtr", FallbackPath: fallback}
-
-	if path, fb, ok := Find(&run.Fake{}, cfg); !ok || fb || path != "/fake/bin/fmtr" {
-		t.Errorf("on PATH: %q, %v, %v", path, fb, ok)
-	}
-	missing := &run.Fake{NotFound: map[string]bool{"fmtr": true}}
-	if path, fb, ok := Find(missing, cfg); !ok || !fb || path != fallback {
-		t.Errorf("fallback: %q, %v, %v", path, fb, ok)
-	}
-	cfg.FallbackPath = filepath.Join(t.TempDir(), "gone")
-	if _, _, ok := Find(missing, cfg); ok {
+	if _, ok := Find(&run.Fake{NotFound: map[string]bool{"fmtr": true}}, cfg); ok {
 		t.Error("found a formatter that is nowhere")
 	}
 }

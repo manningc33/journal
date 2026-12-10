@@ -13,12 +13,12 @@ stderr '^error: config .*broken.toml'
 # front, naming the setting, before anything is created.
 env JOURNAL_CONFIG=$WORK/bad-format.toml
 ! exec journal today
-stderr '^error: config .*bad-format.toml: format.header: date format "# %Q %Y": unexpected format "%Q"'
+stderr '^error: config .*bad-format.toml: entry.header: date format "# %Q %Y": unexpected format "%Q"'
 ! exists bad
 
 env JOURNAL_CONFIG=$WORK/lone-percent.toml
 ! exec journal today
-stderr 'format.file: date format "%d-%a.md%": stray "%"'
+stderr 'entry.file: date format "%d-%a.md%": stray "%"'
 
 # A misspelt key is an error, not silently ignored. Every unknown key is listed.
 env JOURNAL_CONFIG=$WORK/typo.toml
@@ -28,29 +28,29 @@ stderr '^error: config .*typo.toml: unknown keys: editor.cmdd, formt, journal_di
 # The path format has to identify the day: this one has no year.
 env JOURNAL_CONFIG=$WORK/no-year.toml
 ! exec journal today
-stderr '^error: config .*no-year.toml: format.dir and format.file must together contain the year, month and day'
+stderr '^error: config .*no-year.toml: entry.dir and entry.file must together contain the year, month and day'
 ! exists bad
 
 # A name ending in a digit would make `today -n` entries ambiguous.
 env JOURNAL_CONFIG=$WORK/digit-name.toml
 ! exec journal today
-stderr 'format.file: "%Y-%m-%d.md" renders names that end in a digit before the extension \(2024-01-01.md\)'
+stderr 'entry.file: "%Y-%m-%d.md" renders names that end in a digit before the extension \(2024-01-01.md\)'
 stderr 'end the name with a non-digit such as %a'
 
 # Entries have to stay inside journal_dir.
 env JOURNAL_CONFIG=$WORK/escape.toml
 ! exec journal today
-stderr 'format.dir: must not contain ".."'
+stderr 'entry.dir: must not contain ".."'
 env JOURNAL_CONFIG=$WORK/file-sep.toml
 ! exec journal today
-stderr 'format.file: must not contain a path separator'
+stderr 'entry.file: must not contain a path separator'
 
 env JOURNAL_CONFIG=$WORK/line.toml
 ! exec journal today
-stderr 'editor.line: must be 1 or greater, got 0'
+stderr 'unknown key: editor.line'
 env JOURNAL_CONFIG=$WORK/formatter.toml
 ! exec journal today
-stderr 'formatter.cmd: must be set when formatter.enabled is true'
+stderr 'commit.formatter.cmd: must be set when commit.formatter.enabled is true'
 env JOURNAL_CONFIG=$WORK/no-dir.toml
 ! exec journal today
 stderr 'journal_dir: must be set'
@@ -66,23 +66,23 @@ dir = "%Y"
 -- no-year.toml --
 journal_dir = "$WORK/bad"
 
-[format]
+[entry]
 dir = "notes"
 -- digit-name.toml --
 journal_dir = "$WORK/bad"
 
-[format]
+[entry]
 dir  = "%Y"
 file = "%Y-%m-%d.md"
 -- escape.toml --
 journal_dir = "$WORK/bad"
 
-[format]
+[entry]
 dir = "../%Y/%m-%b"
 -- file-sep.toml --
 journal_dir = "$WORK/bad"
 
-[format]
+[entry]
 dir  = "%Y"
 file = "%m-%b/%d-%a.md"
 -- line.toml --
@@ -93,7 +93,7 @@ line = 0
 -- formatter.toml --
 journal_dir = "$WORK/bad"
 
-[formatter]
+[commit.formatter]
 enabled = true
 cmd = ""
 -- no-dir.toml --
@@ -101,12 +101,12 @@ journal_dir = ""
 -- bad-format.toml --
 journal_dir = "$WORK/bad"
 
-[format]
+[entry]
 header = "# %Q %Y"
 -- lone-percent.toml --
 journal_dir = "$WORK/bad"
 
-[format]
+[entry]
 file = "%d-%a.md%"
 -- xdg/journal/config.toml --
 journal_dir = "$WORK/from-xdg"

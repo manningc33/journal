@@ -23,6 +23,10 @@ func TestFormatMatchesOriginalScripts(t *testing.T) {
 	if got := Format("# %B %e, %Y (%A %H:%M)", d); got != "# June 28, 2026 (Sunday 16:43)" {
 		t.Errorf("header = %q", got)
 	}
+	// %e pads a single-digit day with a space; the run of spaces is collapsed.
+	if got := Format("%B %e,  %Y", time.Date(2026, 6, 7, 0, 0, 0, 0, time.UTC)); got != "June 7, 2026" {
+		t.Errorf("squeezed = %q", got)
+	}
 }
 
 func TestFormatLeavesLiteralsAlone(t *testing.T) {
@@ -69,7 +73,7 @@ func TestParse(t *testing.T) {
 		// %e with its padding, and with the padding squeezed away.
 		{"%B %e, %Y", "March  7, 2005", time.Date(2005, 3, 7, 0, 0, 0, 0, time.UTC)},
 		{"%B %e, %Y", "march 7, 2005", time.Date(2005, 3, 7, 0, 0, 0, 0, time.UTC)},
-		// Literals survive the lowercase and squeeze transforms too.
+		// Literals are matched lowercased and squeezed too.
 		{"Notes  ÉTÉ/%F", "notes été/2026-06-28", day},
 		{"Jan 2006 PM %F", "jan 2006 pm 2026-06-28", day},
 	}

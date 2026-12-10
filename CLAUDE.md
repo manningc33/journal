@@ -8,8 +8,11 @@ The build commands, architecture and testing guide are in `docs/development.md`,
 
 ## Rules
 
-- **Parity.** Any change to default formatting must keep the original scripts' output (the formatter, off by default, is the one deliberate departure): entry `2026/06-jun/28-sun.md`, header `# june 28, 2026 (sunday 16:43)`, commit message `2026-06-28 <msg>`.
-  Tests in `config`/`entry`/`datefmt` assert this exact output - update them deliberately, not to make red go green.
+- **Parity.** The default entry path and commit message must stay what the original scripts wrote: `2026/06-jun/28-sun.md` and `2026-06-28 <msg>`.
+  With `header_case = "lower"` the header must be theirs too: `# june 28, 2026 (sunday 16:43)`.
+  Tests in `entry` and `today.txtar` assert this exact output - update them deliberately, not to make red go green.
+- **Config schema.** Existing config files depend on every key name, so never rename or remove one; adding a key is safe.
+  `TestSchemaIsStable` in `internal/config` pins the keys and defaults.
 - **External commands** go through `run.Runner`, never `os/exec` directly outside `internal/run`.
 - **`commit`** must derive its date from the path (validated), commit exactly one entry, and mutate the file only after validation succeeds.
   "Exactly one" means the named file only: never same-day variants, never whatever else is staged.

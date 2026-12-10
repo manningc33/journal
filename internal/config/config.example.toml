@@ -4,41 +4,23 @@
 # ~/.config/journal/config.toml (or under $XDG_CONFIG_HOME); `journal config
 # path` prints where. Every value below is also the built-in default, so a
 # missing file behaves exactly like this example. Unknown keys are an error.
-# Date patterns use strftime-style tokens, the same ones you'd pass to
-# `date +...`.
-#
-# This file reproduces the original today.sh / jcommit.sh setup, except that
-# the formatter is off until you enable it.
 
 # Root directory under which dated entries are stored. ~ and $ENV are expanded.
 journal_dir = "~/journal"
 
 [editor]
-# The editor to run. Left unset, journal uses $VISUAL, then $EDITOR, then nvim.
+# The editor to run. Left unset, journal uses $VISUAL, then $EDITOR, then vi.
 # cmd = "nvim"
 #
-# Arguments for the editor. {line} -> cursor line below; {file} -> entry path
-# (appended if omitted). Left unset, editors known to accept +N (vim, nvim,
-# nano, emacs, helix, micro, kakoune, ...) get ["+{line}"] and any other gets
-# just the file.
+# Arguments for the editor. {line} -> 3, the first line after an entry's
+# header; {file} -> the entry's path (appended if omitted). Left unset, editors
+# known to accept +N (vim, nvim, nano, emacs, helix, micro, kakoune, ...) get
+# ["+{line}"] and any other gets just the file.
 # args = ["+{line}"]
 # args = ["--goto", "{file}:{line}"]   # e.g. for cmd = "code"
-line = 3
 
-[formatter]
-# Optional. When enabled, `commit` runs this on the entry after appending the
-# message.
-enabled = false
-cmd     = "markdownlint-cli2"
-args    = ["--fix"]
-# What `commit` does when the formatter exits with an error:
-#   "abort" -> restore the entry and commit nothing
-#   "warn"  -> print the error and commit the entry as the formatter left it
-on_failure = "abort"
-# Used only when `cmd` is not found on PATH (e.g. a Mason install).
-fallback_path = "~/.local/share/nvim/mason/bin/markdownlint-cli2"
-
-# Common specifiers:
+# Date patterns here and in [commit] use strftime-style specifiers, the same
+# ones you'd pass to `date +...`:
 #   %Y year (2026)      %y year (26)        %m month (06)       %d day (28)
 #   %e day, space padded ( 7)               %j day of year (179)
 #   %B month (June)     %b, %h month (Jun)  %A weekday (Sunday) %a weekday (Sun)
@@ -46,25 +28,27 @@ fallback_path = "~/.local/share/nvim/mason/bin/markdownlint-cli2"
 #   %p AM or PM         %F = %Y-%m-%d       %T = %H:%M:%S       %R = %H:%M
 #   %% a literal percent sign
 # Other strftime specifiers work too, but not padding flags such as %-d.
-# Anything else in a pattern is literal text and is kept as written. An
-# unknown specifier is an error when the config loads.
+# Anything else in a pattern is literal text and is kept as written, except
+# that repeated spaces collapse into one (so %e leaves no double space on
+# single-digit days). An unknown specifier is an error when the config loads.
 #
 # dir and file together must contain the year, month and day, so an entry's
 # date can be read back from its path. The file name must not end in a digit
 # before its extension: `today -n` names extra same-day entries 28-sun2.md,
 # 28-sun3.md, and so on.
-[format]
-dir    = "%Y/%m-%b"               # -> 2026/06-jun   (directory under journal_dir)
-file   = "%d-%a.md"               # -> 28-sun.md     (entry filename)
-header = "# %B %e, %Y (%A %H:%M)" # -> # june 28, 2026 (sunday 16:43)
+[entry]
+dir  = "%Y/%m-%b"                 # -> 2026/06-jun   (directory under journal_dir)
+file = "%d-%a.md"                 # -> 28-sun.md     (entry filename)
+# The letter case of dir and file: "lower" (2026/06-jun/28-sun.md) or "keep"
+# (2026/06-Jun/28-Sun.md).
+path_case = "lower"
+header = "# %B %e, %Y (%A %H:%M)" # -> # June 28, 2026 (Sunday 16:43)
 # The header of an entry that `open` creates for a past day. It has no time of
 # day by default, because the entry was not written at any time on that day.
-header_past = "# %B %e, %Y (%A)"  # -> # june 28, 2026 (sunday)
-commit = "%Y-%m-%d"               # -> 2026-06-28    (commit message date prefix)
-
-[format.transform]
-lowercase      = true  # lowercase dir, file and header
-squeeze_spaces = true  # collapse the double space %e leaves on single-digit days
+header_past = "# %B %e, %Y (%A)"  # -> # June 28, 2026 (Sunday)
+# The letter case of both headers: "keep" (as above) or "lower"
+# (# june 28, 2026 (sunday 16:43)).
+header_case = "keep"
 
 [open]
 # What `journal open` does for a past day that has no entry:
@@ -74,14 +58,27 @@ squeeze_spaces = true  # collapse the double space %e leaves on single-digit day
 create_past = false
 
 [commit]
+# The date that starts the commit message.
+date = "%Y-%m-%d"                 # -> 2026-06-28 msg
 # Appended to the entry before committing. {message} is the commit message.
-append_format = "\n\n> {message}\n"
+append = "\n\n> {message}\n"
 # Numbers commits on a day that has more than one entry (see `today -n`).
 #   "off"      -> 2026-06-28 msg
 #   "index"    -> 2026-06-28 [2] msg     (28-sun2.md is entry 2)
 #   "fraction" -> 2026-06-28 [2/2] msg   (the total is the entries present at commit time)
-# A day with a single entry is never tagged.
-variant_tag = "off"
+# A day with a single entry is never numbered.
+numbering = "off"
+
+[commit.formatter]
+# Optional. When enabled, `commit` runs this on the entry after appending the
+# message. cmd is a program on PATH or a path to one; ~ and $ENV are expanded.
+enabled = false
+cmd     = "markdownlint-cli2"
+args    = ["--fix"]
+# What `commit` does when the formatter exits with an error:
+#   "abort" -> restore the entry and commit nothing
+#   "warn"  -> print the error and commit the entry as the formatter left it
+on_failure = "abort"
 
 [update]
 # Print one line, at most once a day, when a newer release is out. The check

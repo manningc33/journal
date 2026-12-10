@@ -50,16 +50,16 @@ func TestConfigShowRoundTrips(t *testing.T) {
 		"custom": `[editor]
 cmd = "code"
 args = ["--wait", "{file}:{line}"]
-line = 9
-[formatter]
-enabled = false
-[format]
+[entry]
 header = "# %A, %F"
-[format.transform]
-lowercase = false
+path_case = "keep"
+header_case = "lower"
 [commit]
-append_format = "\n---\n{message}\n"
-variant_tag = "fraction"
+date = "%F:"
+append = "\n---\n{message}\n"
+numbering = "fraction"
+[commit.formatter]
+enabled = false
 `,
 		"empty args": "[editor]\nargs = []\n",
 	} {
@@ -75,8 +75,8 @@ variant_tag = "fraction"
 				t.Fatal(err)
 			}
 			shown := out.String()
-			if !strings.Contains(shown, `variant_tag = "`+want.Commit.VariantTag+`"`) {
-				t.Errorf("show lacks commit.variant_tag:\n%s", shown)
+			if !strings.Contains(shown, `numbering = "`+want.Commit.Numbering+`"`) {
+				t.Errorf("show lacks commit.numbering:\n%s", shown)
 			}
 			again := filepath.Join(t.TempDir(), "config.toml")
 			writeConfig(t, again, shown)
@@ -114,8 +114,8 @@ func TestConfigEditCreatesFromTheStarter(t *testing.T) {
 		t.Errorf("editor did not open the starter config:\n%s", seen)
 	}
 	// The config is not an entry, so there is no +3.
-	if c := fake.Calls[0]; c.Kind != "interactive" || c.Name != "nvim" || len(c.Args) != 1 || c.Args[0] != cfgPath {
-		t.Errorf("editor call = %v, want nvim %s", c, cfgPath)
+	if c := fake.Calls[0]; c.Kind != "interactive" || c.Name != "vi" || len(c.Args) != 1 || c.Args[0] != cfgPath {
+		t.Errorf("editor call = %v, want vi %s", c, cfgPath)
 	}
 	want := "✓ created " + cfgPath + " from the starter config\n✓ config " + cfgPath + " is valid\n"
 	if out.String() != want {
@@ -160,7 +160,7 @@ func TestConfigEditKeepsAndValidatesEdits(t *testing.T) {
 	if err := app.Run(context.Background(), []string{"config", "edit"}); err != nil {
 		t.Fatalf("could not edit a broken config: %v", err)
 	}
-	if len(fake.Calls) != 1 || fake.Calls[0].Name != "nvim" {
+	if len(fake.Calls) != 1 || fake.Calls[0].Name != "vi" {
 		t.Errorf("editor calls = %v, want the default editor", fake.Calls)
 	}
 }

@@ -19,10 +19,8 @@ type Entry struct {
 }
 
 func For(root string, date time.Time, f Format) Entry {
-	rel := f.Render(f.Dir, date)
-	name := f.Render(f.File, date)
-	dir := filepath.Join(root, filepath.FromSlash(rel))
-	return Entry{Date: date, Dir: dir, Path: filepath.Join(dir, name)}
+	path := filepath.Join(root, filepath.FromSlash(f.RelPath(date)))
+	return Entry{Date: date, Dir: filepath.Dir(path), Path: path}
 }
 
 // Header plus two blank lines: the cursor opens on line 3.
@@ -31,7 +29,7 @@ func (e Entry) NewContents(f Format, past bool) string {
 	if past {
 		header = f.HeaderPast
 	}
-	return f.Render(header, e.Date) + "\n\n\n"
+	return render(header, f.HeaderCase, e.Date) + "\n\n\n"
 }
 
 // DateFromPath validates the path by re-deriving it from the parsed date and

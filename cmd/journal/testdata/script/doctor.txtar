@@ -6,7 +6,7 @@ cmpenv stdout want-healthy.txt
 # Warnings alone do not fail: a missing formatter only means commit skips formatting.
 env JOURNAL_CONFIG=$WORK/no-formatter.toml
 exec journal doctor
-stdout '^! formatter: no-such-formatter not found on PATH or at the fallback path; commit will skip formatting$'
+stdout '^! formatter: no-such-formatter not found; commit will skip formatting$'
 
 # The editor line says where the editor came from.
 env JOURNAL_CONFIG=$WORK/config.toml
@@ -59,28 +59,27 @@ stdout '^✗ journal dir: .*home.journal does not exist \(run .git init .*home.j
 -- config.toml --
 journal_dir = "$WORK/journal"
 
-[formatter]
+[commit.formatter]
 enabled = true
 cmd = "fake-formatter"
 -- no-formatter.toml --
 journal_dir = "$WORK/journal"
 
-[formatter]
+[commit.formatter]
 enabled = true
 cmd = "no-such-formatter"
-fallback_path = ""
 -- broken.toml --
 journal_dir = "$WORK/plain"
 
 [editor]
 cmd = "no-such-editor"
 
-[formatter]
+[commit.formatter]
 enabled = false
 -- nested.toml --
 journal_dir = "$WORK/journal/nested"
 
-[formatter]
+[commit.formatter]
 enabled = false
 -- invalid.toml --
 journal_dirr = "x"
@@ -92,8 +91,8 @@ not a repository
 ✓ git identity: set
 ✓ journal dir: $WORK${/}journal
 ✓ git repository: $WORK${/}journal
-✓ editor: nvim (the fallback, since the config, $$VISUAL and $$EDITOR name none)
-✓ formatter: fake-formatter (found on PATH)
+✓ editor: vi (the fallback, since the config, $$VISUAL and $$EDITOR name none)
+✓ formatter: fake-formatter
 -- want-broken.txt --
 ✓ config: $WORK${/}broken.toml
 ✓ git: found on PATH

@@ -1,0 +1,27 @@
+journal_dir = "~/journal"
+
+[editor]
+
+[entry]
+dir = "%Y/%m-%b"
+file = "%d-%a.md"
+path_case = "lower"
+header = "# %B %e, %Y (%A %H:%M)"
+header_past = "# %B %e, %Y (%A)"
+header_case = "keep"
+
+[open]
+create_past = false
+
+[commit]
+date = "%Y-%m-%d"
+append = "\n\n> {message}\n"
+numbering = "off"
+[commit.formatter]
+enabled = false
+cmd = "markdownlint-cli2"
+args = ["--fix"]
+on_failure = "abort"
+
+[update]
+notify = true

@@ -35,7 +35,7 @@ exec journal config edit
 
 # config show prints the effective config as TOML that loads back the same.
 exec journal config show
-stdout '^variant_tag = "index"$'
+stdout '^numbering = "index"$'
 stdout '^header = "# %B %e, %Y \(%A %H:%M\)"$'
 ! stdout '^\[editor\]\ncmd'
 cp stdout shown.toml
@@ -56,7 +56,7 @@ typo = 1
 journal_dir = "$WORK/journal"
 
 [commit]
-variant_tag = "index"
+numbering = "index"
 -- want-path.txt --
 $WORK${/}conf${/}config.toml
 -- want-xdg-path.txt --

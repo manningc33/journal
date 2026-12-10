@@ -55,7 +55,7 @@ stderr 'is not a valid journal entry'
 -- config.toml --
 journal_dir = "$WORK/journal"
 
-[formatter]
+[commit.formatter]
 enabled = false
 -- explicit.toml --
 journal_dir = "$WORK/journal"
@@ -64,7 +64,7 @@ journal_dir = "$WORK/journal"
 cmd = "fake-editor"
 args = ["--wait", "+{line}"]
 
-[formatter]
+[commit.formatter]
 enabled = false
 -- msg-1.txt --
 # a comment
@@ -80,7 +80,7 @@ third time
 -- journal/notes.md --
 # h
 -- want-entry.md --
-# june 28, 2026 (sunday 16:43)
+# June 28, 2026 (Sunday 16:43)
 
 
 

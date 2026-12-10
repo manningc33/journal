@@ -127,7 +127,7 @@ func (a App) doctor(ctx context.Context) error {
 	}
 
 	a.checkEditor(r, cfg.Editor)
-	a.checkFormatter(r, cfg.Formatter)
+	a.checkFormatter(r, cfg.Commit.Formatter)
 	return r.result()
 }
 
@@ -151,18 +151,13 @@ func (a App) checkEditor(r *report, cfg config.EditorConfig) {
 }
 
 func (a App) checkFormatter(r *report, cfg config.FormatterConfig) {
-	if !cfg.Enabled {
+	switch _, ok := formatter.Find(a.Runner, cfg); {
+	case !cfg.Enabled:
 		r.ok("formatter", "disabled")
-		return
-	}
-	path, fallback, ok := formatter.Find(a.Runner, cfg)
-	switch {
 	case !ok:
-		r.warn("formatter", "%s not found on PATH or at the fallback path; commit will skip formatting", cfg.Cmd)
-	case fallback:
-		r.ok("formatter", "%s (at the fallback path %s)", cfg.Cmd, path)
+		r.warn("formatter", "%s not found; commit will skip formatting", cfg.Cmd)
 	default:
-		r.ok("formatter", "%s (found on PATH)", cfg.Cmd)
+		r.ok("formatter", "%s", cfg.Cmd)
 	}
 }
 

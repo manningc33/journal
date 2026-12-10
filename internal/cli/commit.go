@@ -25,7 +25,7 @@ func newCommitCmd(a App) *cobra.Command {
 		Long: `Appends <message> to the entry and commits it with the date taken from the
 file's path.
 
-Formatting is optional: with [formatter] enabled in the config, the entry is
+Formatting is optional: with [commit.formatter] enabled in the config, the entry is
 run through the formatter before it is committed. If the formatter fails,
 nothing is committed, unless on_failure = "warn" is set.
 
@@ -113,11 +113,11 @@ func (a App) commit(ctx context.Context, args []string) error {
 	if _, err := os.Stat(file); err != nil {
 		return fmt.Errorf("file %s: %w", file, err)
 	}
-	date, err := entry.DateFromPath(cfg.JournalDir, file, cfg.Format)
+	date, err := entry.DateFromPath(cfg.JournalDir, file, cfg.Entry)
 	if err != nil {
 		return err
 	}
-	canonical := entry.For(cfg.JournalDir, date, cfg.Format)
+	canonical := entry.For(cfg.JournalDir, date, cfg.Entry)
 	// The same file, addressed from the journal dir the way git will see it.
 	path := filepath.Join(canonical.Dir, filepath.Base(file))
 	rel, err := filepath.Rel(cfg.JournalDir, path)
@@ -126,7 +126,7 @@ func (a App) commit(ctx context.Context, args []string) error {
 	}
 	rel = filepath.ToSlash(rel)
 
-	tag, err := variantTag(cfg.Commit.VariantTag, canonical.Dir, filepath.Base(canonical.Path), filepath.Base(file))
+	tag, err := variantTag(cfg.Commit.Numbering, canonical.Dir, filepath.Base(canonical.Path), filepath.Base(file))
 	if err != nil {
 		return err
 	}
@@ -145,7 +145,7 @@ func (a App) commit(ctx context.Context, args []string) error {
 			return err
 		}
 	}
-	commitMsg := datefmt.Format(cfg.Format.Commit, date) + " " + tag + message
+	commitMsg := datefmt.Format(cfg.Commit.Date, date) + " " + tag + message
 
 	restore := func(cause error) error {
 		// WriteFile keeps the mode of an existing file.
@@ -155,12 +155,12 @@ func (a App) commit(ctx context.Context, args []string) error {
 		return cause
 	}
 
-	appendText := strings.ReplaceAll(cfg.Commit.AppendFormat, "{message}", message)
+	appendText := strings.ReplaceAll(cfg.Commit.Append, "{message}", message)
 	if err := appendToFile(file, appendText); err != nil {
 		return restore(err)
 	}
-	// Optional: a no-op unless [formatter] is enabled.
-	if err := formatter.Run(ctx, a.Out, a.Runner, cfg.Formatter, path); err != nil {
+	// Optional: a no-op unless [commit.formatter] is enabled.
+	if err := formatter.Run(ctx, a.Out, a.Runner, cfg.Commit.Formatter, path); err != nil {
 		return restore(err)
 	}
 	committed, err := repo.CommitFile(ctx, commitMsg, rel)
@@ -176,7 +176,7 @@ func (a App) commit(ctx context.Context, args []string) error {
 
 // With several entries today, the one with uncommitted changes is used.
 func (a App) todaysEntry(ctx context.Context, cfg config.Config, repo *vcs.Repo) (string, error) {
-	canonical := entry.For(cfg.JournalDir, a.now(), cfg.Format)
+	canonical := entry.For(cfg.JournalDir, a.now(), cfg.Entry)
 	entries, _, err := dayEntries(canonical.Dir, filepath.Base(canonical.Path))
 	if err != nil {
 		return "", err
@@ -262,7 +262,7 @@ func cleanMessage(body string) string {
 
 // total is the highest variant number present, so gaps cannot give [3/2].
 func variantTag(preset, dir, canonicalBase, base string) (string, error) {
-	if preset != config.VariantTagIndex && preset != config.VariantTagFraction {
+	if preset != config.NumberingIndex && preset != config.NumberingFraction {
 		return "", nil
 	}
 	_, nums, err := dayEntries(dir, canonicalBase)
@@ -273,7 +273,7 @@ func variantTag(preset, dir, canonicalBase, base string) (string, error) {
 	if !ok || len(nums) < 2 {
 		return "", nil
 	}
-	if preset == config.VariantTagFraction {
+	if preset == config.NumberingFraction {
 		return fmt.Sprintf("[%d/%d] ", n, nums[len(nums)-1]), nil
 	}
 	return fmt.Sprintf("[%d] ", n), nil

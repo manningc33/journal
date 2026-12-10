@@ -12,41 +12,46 @@ stdout '^Entry 1 on 28/06/2026: first$'
 stderr 'is not a valid journal entry'
 cmp 'journal/log 1/2026/monday notes 06/day 2 - 28 june.md' untouched.md
 
-# With the transforms off, case and the %e padding space are kept as rendered.
+# With path_case = "keep", the path keeps the case it renders in. The double
+# space %e leaves on a single-digit day is always collapsed, in the path, the
+# header and the commit date.
 env JOURNAL_CONFIG=$WORK/verbatim.toml
 env JOURNAL_TEST_NOW=2026-06-07T09:05:00Z
 exec git init -q -b main verbatim
 exec journal today
-cmp 'verbatim/Jun 2006 in 2026/Day 1 of June  7, Sun.md' want-verbatim.md
-exec journal commit 'verbatim/Jun 2006 in 2026/Day 1 of June  7, Sun.md' padded
+cmp 'verbatim/Jun 2006 in 2026/Day 1 of June 7, Sun.md' want-verbatim.md
+exec journal commit 'verbatim/Jun 2006 in 2026/Day 1 of June 7, Sun.md' padded
 exec git -C verbatim log --format=%s
-stdout '^2026-06-07 padded$'
+stdout '^On June 7: padded$'
 
 -- config.toml --
 journal_dir = "$WORK/journal"
 
-[formatter]
+[commit.formatter]
 enabled = false
 
-[format]
+[entry]
 dir    = "Log 1/%Y/Monday notes %m"
 file   = "Day 1 - %d %B.md"
 header = "# Day 1 of %Y, Monday notes (PM 15:04)"
-commit = "Entry 1 on %d/%m/%Y:"
+header_case = "lower"
+
+[commit]
+date = "Entry 1 on %d/%m/%Y:"
 -- verbatim.toml --
 journal_dir = "$WORK/verbatim"
 
-[formatter]
+[commit.formatter]
 enabled = false
 
-[format]
+[entry]
 dir    = "Jun 2006 in %Y"
 file   = "Day 1 of %B %e, %a.md"
-header = "# Entry 2 for %A"
+header = "# Entry 2 for %A, %B %e"
+path_case = "keep"
 
-[format.transform]
-lowercase      = false
-squeeze_spaces = false
+[commit]
+date = "On %B %e:"
 -- journal/log 1/2026/monday notes 06/day 2 - 28 june.md --
 # h
 -- untouched.md --
@@ -56,6 +61,6 @@ squeeze_spaces = false
 
 
 -- want-verbatim.md --
-# Entry 2 for Sunday
+# Entry 2 for Sunday, June 7
 
 
