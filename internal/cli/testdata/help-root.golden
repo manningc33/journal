@@ -9,6 +9,7 @@ Available Commands:
   commit      Append a message to an entry and git-commit it
   completion  Generate the autocompletion script for the specified shell
   config      Show or edit the configuration
+  dir         Print the journal directory
   doctor      Check that the config, journal directory, git, editor and formatter are in order
   help        Help about any command
   open        Open the entry for any date

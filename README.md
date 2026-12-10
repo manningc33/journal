@@ -48,6 +48,7 @@ journal open <date> -n        # create that day's entry if it has none
 journal commit <msg>          # append <msg> to today's entry and git-commit it
 journal commit <file> <msg>   # the same for the entry you name
 journal commit                # write the message in your editor
+journal dir                   # print the journal directory
 journal doctor                # check the config, journal dir, git, editor and formatter
 journal config show|edit      # print or edit the configuration
 journal update                # install the latest release (--check only reports)
@@ -59,6 +60,12 @@ journal help [command]
 Entries are stored as `<journal_dir>/<YYYY>/<MM-mon>/<DD-day>.md`, for example `2026/06-jun/28-sun.md`.
 A new entry starts with a header line (`# June 28, 2026 (Sunday 16:43)`) and opens with the cursor on line 3.
 `commit` appends your message to the entry and commits that one file as `YYYY-MM-DD <msg>`, with the date taken from the file's path.
+
+To go to the journal directory, for example to search it or run `git log`:
+
+```bash
+cd "$(journal dir)"
+```
 
 ## Documentation
 

@@ -503,3 +503,27 @@ func TestTodayUsesEditorFromEnvironment(t *testing.T) {
 		t.Errorf("calls = %+v, want code %v", fake.Calls, want)
 	}
 }
+
+func TestDirPrintsTheExpandedJournalDir(t *testing.T) {
+	app, cfgPath, out, _ := freshApp(t)
+	home := t.TempDir()
+	app.Getenv = func(k string) string {
+		if k == "HOME" || k == "USERPROFILE" {
+			return home
+		}
+		return ""
+	}
+	// No config: the default, with ~ expanded so `cd "$(journal dir)"` works.
+	if err := app.Run(context.Background(), []string{"dir"}); err != nil {
+		t.Fatal(err)
+	}
+	if want := filepath.Join(home, "journal") + "\n"; out.String() != want {
+		t.Errorf("dir = %q, want %q", out.String(), want)
+	}
+
+	writeConfig(t, cfgPath, "nope = 1\n")
+	out.Reset()
+	if err := app.Run(context.Background(), []string{"dir"}); err == nil || out.Len() != 0 {
+		t.Errorf("broken config: error = %v, output %q", err, out)
+	}
+}

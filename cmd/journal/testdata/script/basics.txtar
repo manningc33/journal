@@ -13,6 +13,13 @@ stdout '^dev$'
 exec journal --version
 stdout '^dev$'
 
+# dir prints the journal directory, and nothing else.
+exec journal dir
+cmpenv stdout want-dir.txt
+! stderr .
+! exec journal dir extra
+stderr '^error: '
+
 # Errors are one line on stderr and exit non-zero.
 ! exec journal frobnicate
 ! stdout .
@@ -23,3 +30,5 @@ journal_dir = "$WORK/journal"
 
 [commit.formatter]
 enabled = false
+-- want-dir.txt --
+$WORK${/}journal

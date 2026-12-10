@@ -1,0 +1,15 @@
+Prints the journal directory, the journal_dir setting as an absolute path.
+
+A program cannot change your shell's directory, so to go there:
+
+  cd "$(journal dir)"
+
+Usage:
+  journal dir [flags]
+
+Examples:
+  cd "$(journal dir)"
+  grep -ri "trip" "$(journal dir)"
+
+Flags:
+  -h, --help   help for dir
