@@ -16,7 +16,7 @@ import (
 func newConfigCmd(a App) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "config",
-		Short: "Show, locate or edit the configuration",
+		Short: "Show or edit the configuration",
 		// A bare `config` shows the help; a wrong subcommand is an error.
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if len(args) > 0 {
@@ -27,24 +27,12 @@ func newConfigCmd(a App) *cobra.Command {
 	}
 	cmd.AddCommand(
 		&cobra.Command{
-			Use:   "path",
-			Short: "Print the path of the config file in use",
-			Long: `Prints the path of the config file in use, whether or not it exists.
-
-It is $JOURNAL_CONFIG if set, else $XDG_CONFIG_HOME/journal/config.toml,
-else ~/.config/journal/config.toml.`,
-			Args:              cobra.NoArgs,
-			ValidArgsFunction: cobra.NoFileCompletions,
-			RunE: func(*cobra.Command, []string) error {
-				fmt.Fprintln(a.Out, a.configPath())
-				return nil
-			},
-		},
-		&cobra.Command{
 			Use:   "show",
 			Short: "Print the effective configuration as TOML",
 			Long: `Prints the configuration journal is using: the built-in defaults with
 the config file applied on top, and paths expanded.
+
+The first line is a comment naming the config file.
 
 The output is valid TOML and can be saved as a config file.`,
 			Args:              cobra.NoArgs,
@@ -54,7 +42,7 @@ The output is valid TOML and can be saved as a config file.`,
 				if err != nil {
 					return err
 				}
-				fmt.Fprint(a.Out, cfg.TOML())
+				fmt.Fprintf(a.Out, "# %s\n\n%s", a.configPath(), cfg.TOML())
 				return nil
 			},
 		},

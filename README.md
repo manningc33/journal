@@ -49,7 +49,7 @@ journal commit <msg>          # append <msg> to today's entry and git-commit it
 journal commit <file> <msg>   # the same for the entry you name
 journal commit                # write the message in your editor
 journal doctor                # check the config, journal dir, git, editor and formatter
-journal config path|show|edit # locate, print or edit the configuration
+journal config show|edit      # print or edit the configuration
 journal update                # install the latest release (--check only reports)
 journal completion <shell>    # print a shell completion script
 journal version

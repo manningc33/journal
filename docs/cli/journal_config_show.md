@@ -7,6 +7,8 @@ Print the effective configuration as TOML
 Prints the configuration journal is using: the built-in defaults with
 the config file applied on top, and paths expanded.
 
+The first line is a comment naming the config file.
+
 The output is valid TOML and can be saved as a config file.
 
 ```
@@ -21,5 +23,5 @@ journal config show [flags]
 
 ### SEE ALSO
 
-* [journal config](journal_config.md)	 - Show, locate or edit the configuration
+* [journal config](journal_config.md)	 - Show or edit the configuration
 

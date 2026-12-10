@@ -22,5 +22,5 @@ journal config edit [flags]
 
 ### SEE ALSO
 
-* [journal config](journal_config.md)	 - Show, locate or edit the configuration
+* [journal config](journal_config.md)	 - Show or edit the configuration
 
