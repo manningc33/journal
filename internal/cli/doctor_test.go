@@ -151,8 +151,8 @@ func TestDoctorEditorSources(t *testing.T) {
 }
 
 func TestDoctorFormatterStates(t *testing.T) {
-	fallback := filepath.Join(t.TempDir(), "markdownlint-cli2")
-	if err := os.WriteFile(fallback, nil, 0o755); err != nil {
+	notADir := filepath.Join(t.TempDir(), "plain-file")
+	if err := os.WriteFile(notADir, nil, 0o755); err != nil {
 		t.Fatal(err)
 	}
 	cases := []struct {
@@ -169,8 +169,8 @@ func TestDoctorFormatterStates(t *testing.T) {
 			app, cfgPath, out, fake := freshApp(t)
 			dir := t.TempDir()
 			if tc.want == "" {
-				dir = fallback
-				tc.want = "✗ journal dir: " + fallback + " is not a directory\n"
+				dir = notADir
+				tc.want = "✗ journal dir: " + notADir + " is not a directory\n"
 			}
 			writeConfig(t, cfgPath, "journal_dir = '"+dir+"'\n[commit.formatter]\n"+tc.formatter+"\n")
 			if tc.missing {

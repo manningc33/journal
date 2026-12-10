@@ -10,7 +10,7 @@ The build commands, architecture and testing guide are in `docs/development.md`,
 
 - **Parity.** The default entry path and commit message must stay what the original scripts wrote: `2026/06-jun/28-sun.md` and `2026-06-28 <msg>`.
   With `header_case = "lower"` the header must be theirs too: `# june 28, 2026 (sunday 16:43)`.
-  Tests in `config`/`entry`/`datefmt` assert this exact output - update them deliberately, not to make red go green.
+  Tests in `entry` and `today.txtar` assert this exact output - update them deliberately, not to make red go green.
 - **Config schema.** Existing config files depend on every key name, so never rename or remove one; adding a key is safe.
   `TestSchemaIsStable` in `internal/config` pins the keys and defaults.
 - **External commands** go through `run.Runner`, never `os/exec` directly outside `internal/run`.
