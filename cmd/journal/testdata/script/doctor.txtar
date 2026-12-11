@@ -50,8 +50,6 @@ env GIT_COMMITTER_EMAIL=test@example.com
 
 # No config at all is fine: the defaults are in use.
 env JOURNAL_CONFIG=$WORK/missing.toml
-env HOME=$WORK/home
-env USERPROFILE=$WORK/home
 ! exec journal doctor
 stdout '^✓ config: .*missing.toml not found, using the defaults$'
 stdout '^✗ journal dir: .*home.journal does not exist \(run .git init .*home.journal.\)$'
