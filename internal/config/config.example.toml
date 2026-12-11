@@ -5,7 +5,8 @@
 # show` prints where. Every value below is also the built-in default, so a
 # missing file behaves exactly like this example. Unknown keys are an error.
 
-# Root directory under which dated entries are stored. ~ and $ENV are expanded.
+# Root directory under which dated entries are stored: an absolute path, or one
+# starting with ~. $ENV is expanded.
 journal_dir = "~/journal"
 
 [editor]

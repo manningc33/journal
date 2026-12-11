@@ -18,7 +18,8 @@ exec journal dir
 cmpenv stdout want-dir.txt
 ! stderr .
 ! exec journal dir extra
-stderr '^error: '
+! stdout .
+stderr '^error: unknown command "extra" for "journal dir"$'
 
 # Errors are one line on stderr and exit non-zero.
 ! exec journal frobnicate

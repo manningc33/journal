@@ -504,8 +504,10 @@ func TestTodayUsesEditorFromEnvironment(t *testing.T) {
 	}
 }
 
-func TestDirPrintsTheExpandedJournalDir(t *testing.T) {
+func TestDir(t *testing.T) {
 	app, cfgPath, out, _ := freshApp(t)
+	var errOut bytes.Buffer
+	app.Err = &errOut
 	home := t.TempDir()
 	app.Getenv = func(k string) string {
 		if k == "HOME" || k == "USERPROFILE" {
@@ -521,9 +523,12 @@ func TestDirPrintsTheExpandedJournalDir(t *testing.T) {
 		t.Errorf("dir = %q, want %q", out.String(), want)
 	}
 
-	writeConfig(t, cfgPath, "nope = 1\n")
-	out.Reset()
-	if err := app.Run(context.Background(), []string{"dir"}); err == nil || out.Len() != 0 {
-		t.Errorf("broken config: error = %v, output %q", err, out)
+	// A config that does not load prints no path for the shell to cd into.
+	for _, body := range []string{"nope = 1\n", "journal_dir = 'notes'\n"} {
+		writeConfig(t, cfgPath, body)
+		out.Reset()
+		if err := app.Run(context.Background(), []string{"dir"}); err == nil || out.Len() != 0 {
+			t.Errorf("%q: error = %v, stdout %q", body, err, out)
+		}
 	}
 }

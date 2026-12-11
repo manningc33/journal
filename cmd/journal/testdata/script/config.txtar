@@ -54,6 +54,10 @@ stderr 'commit.formatter.cmd: must be set when commit.formatter.enabled is true'
 env JOURNAL_CONFIG=$WORK/no-dir.toml
 ! exec journal today
 stderr 'journal_dir: must be set'
+env JOURNAL_CONFIG=$WORK/relative.toml
+! exec journal today
+stderr 'journal_dir: must be an absolute path or start with ~, got "notes"'
+! exists notes
 
 -- typo.toml --
 journal_dirr = "$WORK/bad"
@@ -113,3 +117,5 @@ journal_dir = "$WORK/from-xdg"
 
 -- broken.toml --
 journal_dir = [not toml
+-- relative.toml --
+journal_dir = "notes"
