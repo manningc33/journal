@@ -38,18 +38,6 @@ journal today                  # opens today's entry in your editor: write, save
 journal commit "first entry"   # adds the message to the entry, then commits it
 ```
 
-Afterwards the entry, `~/journal/2026/06-jun/28-sun.md`, looks like this:
-
-```markdown
-# June 28, 2026 (Sunday 16:43)
-
-Went for a long walk.
-
-> first entry
-```
-
-and `git log` in `~/journal` shows the commit `2026-06-28 first entry`.
-
 That is all the setup there is: `journal` works without a config file, keeping entries in `~/journal`.
 
 To change something, such as where entries are kept, the editor or the date formats, run `journal config edit`.
