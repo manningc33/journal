@@ -3,6 +3,8 @@
 A small terminal journaling tool. It opens dated markdown entries in your editor
 and records them as git commits.
 
+![journal today opens an entry in the editor, journal commit records it in git](docs/demo.gif)
+
 ## Install
 
 Download the archive for your system from the [latest release](https://github.com/manningc33/journal/releases/latest), unpack it and put `journal` on your `PATH`:
