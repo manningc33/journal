@@ -167,6 +167,9 @@ func (c Config) validate() error {
 	switch {
 	case strings.TrimSpace(c.JournalDir) == "":
 		return errors.New("journal_dir: must be set")
+	// A relative path would mean a different journal in every directory.
+	case !filepath.IsAbs(c.JournalDir):
+		return fmt.Errorf("journal_dir: must be an absolute path or start with ~, got %q", c.JournalDir)
 	case c.Commit.Formatter.Enabled && strings.TrimSpace(c.Commit.Formatter.Cmd) == "":
 		return errors.New("commit.formatter.cmd: must be set when commit.formatter.enabled is true")
 	}

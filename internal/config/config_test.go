@@ -136,6 +136,9 @@ func TestLoadValidates(t *testing.T) {
 		{"several unknown keys, sorted", "zeta = 1\nalpha = 2\n[commit.formatter]\nargz = []", "unknown keys: alpha, commit.formatter.argz, zeta"},
 		{"blank journal_dir", `journal_dir = "  "`, "journal_dir: must be set"},
 		{"journal_dir from an unset variable", `journal_dir = "$JOURNAL_TEST_UNSET_VAR"`, "journal_dir: must be set"},
+		{"relative journal_dir", `journal_dir = "notes"`, `journal_dir: must be an absolute path or start with ~, got "notes"`},
+		{"journal_dir in the current directory", `journal_dir = "./notes"`, `journal_dir: must be an absolute path or start with ~, got "notes"`},
+		{"another user's home", `journal_dir = "~other/journal"`, `journal_dir: must be an absolute path or start with ~, got `},
 		{"unknown on_failure", "[commit.formatter]\non_failure = \"ignore\"", `commit.formatter.on_failure: must be "abort" or "warn", got "ignore"`},
 		{"formatter on with no cmd", "[commit.formatter]\nenabled = true\ncmd = \"\"", "commit.formatter.cmd: must be set when commit.formatter.enabled is true"},
 		{"unknown path_case", "[entry]\npath_case = \"upper\"", `entry.path_case: must be "keep" or "lower", got "upper"`},
@@ -255,7 +258,7 @@ func TestExampleMatchesDefaults(t *testing.T) {
 func TestTOMLRoundTrips(t *testing.T) {
 	noEnv := func(string) string { return "" }
 	custom := Defaults()
-	custom.JournalDir = filepath.Clean(`/srv/my "notes"`)
+	custom.JournalDir = filepath.Join(t.TempDir(), `my "notes"`)
 	custom.Editor = EditorConfig{Cmd: "code", Args: []string{"--wait", "--goto", "{file}:{line}"}}
 	custom.Entry.Header = "# %A\t%F"
 	custom.Entry.HeaderPast = "# %F"
@@ -269,11 +272,11 @@ func TestTOMLRoundTrips(t *testing.T) {
 	}
 
 	noArgs := Defaults()
-	noArgs.JournalDir = filepath.Clean("/srv/notes")
+	noArgs.JournalDir = t.TempDir()
 	noArgs.Editor.Args = []string{}
 
 	plain := Defaults()
-	plain.JournalDir = filepath.Clean("/srv/notes")
+	plain.JournalDir = t.TempDir()
 
 	for name, want := range map[string]Config{"defaults": plain, "custom": custom, "empty args": noArgs} {
 		t.Run(name, func(t *testing.T) {
@@ -296,7 +299,7 @@ func TestLoadCleansAndExpandsPaths(t *testing.T) {
 	home := t.TempDir()
 	setHome(t, home)
 	path := filepath.Join(t.TempDir(), "config.toml")
-	body := "journal_dir = \"/srv//notes/./journal/\"\n[commit.formatter]\ncmd = \"~/bin/fmtr\"\n"
+	body := "journal_dir = \"~//notes/./journal/\"\n[commit.formatter]\ncmd = \"~/bin/fmtr\"\n"
 	if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -304,7 +307,7 @@ func TestLoadCleansAndExpandsPaths(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := filepath.FromSlash("/srv/notes/journal"); cfg.JournalDir != want {
+	if want := filepath.Join(home, "notes", "journal"); cfg.JournalDir != want {
 		t.Errorf("journal_dir = %q, want %q", cfg.JournalDir, want)
 	}
 	if want := filepath.Join(home, "bin", "fmtr"); cfg.Commit.Formatter.Cmd != want {

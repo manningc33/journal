@@ -42,6 +42,10 @@ func TestScripts(t *testing.T) {
 		Setup: func(env *testscript.Env) error {
 			env.Setenv("JOURNAL_CONFIG", filepath.Join(env.WorkDir, "config.toml"))
 			env.Setenv(clockEnv, defaultNow)
+			// testscript's own home, /no-home, is not an absolute path on Windows.
+			home := filepath.Join(env.WorkDir, "home")
+			env.Setenv("HOME", home)
+			env.Setenv("USERPROFILE", home)
 			// Keep git away from the machine's config and give it an identity.
 			env.Setenv("GIT_CONFIG_NOSYSTEM", "1")
 			env.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
