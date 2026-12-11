@@ -1,7 +1,11 @@
 # journal
 
-A small terminal journaling tool. It opens dated markdown entries in your editor
-and records them as git commits.
+A small terminal journaling tool: one markdown file per day, written in your own editor and saved as a git commit.
+
+Your journal is a plain folder of files in a git repository.
+There is no app, account or database, so it works with `grep`, backs up with `git push`, and stays readable without `journal` installed.
+
+![journal today opens an entry in the editor, journal commit records it in git](docs/demo.gif)
 
 ## Install
 
@@ -25,11 +29,13 @@ go install github.com/manningc33/journal/cmd/journal@latest
 
 ## Setup
 
+You need git and a terminal editor.
+
 ```bash
-git init ~/journal       # the journal is a plain git repository
-journal doctor           # confirms git, the editor and the journal are in order
-journal today            # write
-journal commit first entry
+git init ~/journal             # the journal is a plain git repository
+journal doctor                 # confirms git, the editor and the journal are in order
+journal today                  # opens today's entry in your editor: write, save and quit
+journal commit "first entry"   # adds the message to the entry, then commits it
 ```
 
 That is all the setup there is: `journal` works without a config file, keeping entries in `~/journal`.
@@ -37,6 +43,67 @@ That is all the setup there is: `journal` works without a config file, keeping e
 To change something, such as where entries are kept, the editor or the date formats, run `journal config edit`.
 It creates `~/.config/journal/config.toml` from a starter file that lists every setting with its default and a comment, opens it in your editor and checks it when you save.
 See [Configuration](docs/configuration.md) for the details.
+
+<details>
+<summary>Every setting, with its default</summary>
+
+```toml
+# Where entries are kept. An absolute path, or one starting with ~.
+journal_dir = "~/journal"
+
+[editor]
+# The editor that entries open in. Unset: $VISUAL, then $EDITOR, then vi.
+# cmd = "nvim"
+# Arguments for the editor. {line} becomes 3, the first line after the header,
+# and {file} the entry's path. Unset: editors that accept +N open on line 3.
+# args = ["+{line}"]
+
+[entry]
+# Where an entry goes under journal_dir. Both are date patterns (see below).
+dir  = "%Y/%m-%b"   # -> 2026/06-jun
+file = "%d-%a.md"   # -> 28-sun.md
+# Letter case of dir and file: "lower", or "keep" for 06-Jun/28-Sun.md.
+path_case = "lower"
+# The first line of a new entry.
+header = "# %B %e, %Y (%A %H:%M)"   # -> # June 28, 2026 (Sunday 16:43)
+# The first line of an entry created afterwards for a past day.
+header_past = "# %B %e, %Y (%A)"    # -> # June 28, 2026 (Sunday)
+# Letter case of both headers: "keep", or "lower" for # june 28, 2026 (sunday).
+header_case = "keep"
+
+[open]
+# What `journal open` does for a past day that has no entry.
+# false: says so and creates nothing, unless you pass -n. true: creates it.
+create_past = false
+
+[commit]
+# The date that starts the commit message.
+date = "%Y-%m-%d"   # -> 2026-06-28 first entry
+# Text added to the end of the entry. {message} is your commit message.
+append = "\n\n> {message}\n"
+# Numbers the commits of a day that has several entries (see `today -n`):
+# "off", "index" (2026-06-28 [2] msg) or "fraction" (2026-06-28 [2/3] msg).
+numbering = "off"
+
+[commit.formatter]
+# true: run a formatter on the entry before it is committed.
+enabled = false
+# The formatter: a program on your PATH, or a path to one.
+cmd = "markdownlint-cli2"
+# Its arguments. The entry's path is added after them.
+args = ["--fix"]
+# If the formatter fails: "abort" commits nothing, "warn" commits anyway.
+on_failure = "abort"
+
+[update]
+# true: print one line, at most once a day, when a newer release is out.
+notify = true
+```
+
+Date patterns are the ones `date +...` takes: `%Y` 2026, `%m` 06, `%d` 28, `%e` 28 without a leading zero, `%B` June, `%b` Jun, `%A` Sunday, `%a` Sun, `%H:%M` 16:43.
+[`config.example.toml`](internal/config/config.example.toml) has the full list.
+
+</details>
 
 ## Usage
 
@@ -58,8 +125,8 @@ journal help [command]
 ```
 
 Entries are stored as `<journal_dir>/<YYYY>/<MM-mon>/<DD-day>.md`, for example `2026/06-jun/28-sun.md`.
-A new entry starts with a header line (`# June 28, 2026 (Sunday 16:43)`) and opens with the cursor on line 3.
-`commit` appends your message to the entry and commits that one file as `YYYY-MM-DD <msg>`, with the date taken from the file's path.
+A new entry starts with a header line and opens with the cursor on line 3.
+`commit` commits only that one file, with the date taken from the file's path, so anything else you have staged in the repository is left alone.
 
 To go to the journal directory, for example to search it or run `git log`:
 
