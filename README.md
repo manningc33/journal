@@ -40,6 +40,43 @@ To change something, such as where entries are kept, the editor or the date form
 It creates `~/.config/journal/config.toml` from a starter file that lists every setting with its default and a comment, opens it in your editor and checks it when you save.
 See [Configuration](docs/configuration.md) for the details.
 
+<details>
+<summary>The default configuration</summary>
+
+```toml
+journal_dir = "~/journal"
+
+[editor]
+
+[entry]
+dir = "%Y/%m-%b"
+file = "%d-%a.md"
+path_case = "lower"
+header = "# %B %e, %Y (%A %H:%M)"
+header_past = "# %B %e, %Y (%A)"
+header_case = "keep"
+
+[open]
+create_past = false
+
+[commit]
+date = "%Y-%m-%d"
+append = "\n\n> {message}\n"
+numbering = "off"
+[commit.formatter]
+enabled = false
+cmd = "markdownlint-cli2"
+args = ["--fix"]
+on_failure = "abort"
+
+[update]
+notify = true
+```
+
+Each setting is explained in [`config.example.toml`](internal/config/config.example.toml).
+
+</details>
+
 ## Usage
 
 ```bash
