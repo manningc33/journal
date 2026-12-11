@@ -28,10 +28,10 @@ go install github.com/manningc33/journal/cmd/journal@latest
 ## Setup
 
 ```bash
-git init ~/journal       # the journal is a plain git repository
-journal doctor           # confirms git, the editor and the journal are in order
-journal today            # write
-journal commit "first entry"
+git init ~/journal             # the journal is a plain git repository
+journal doctor                 # confirms git, the editor and the journal are in order
+journal today                  # write
+journal commit "first entry"   # adds the message to the entry, then commits it
 ```
 
 That is all the setup there is: `journal` works without a config file, keeping entries in `~/journal`.
