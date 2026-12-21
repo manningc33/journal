@@ -52,10 +52,15 @@ stderr '^error: invalid date "2026-06-31": use today, yesterday, YYYY-MM-DD, or 
 ! exists journal/2026/07-jul
 ! exec journal open someday
 stderr '^error: invalid date "someday"'
-! exec journal open
+! exec journal open -n
 stderr '^error: open takes one date'
 ! exec journal open today yesterday
 stderr '^error: open takes one date'
+
+# With no date, the journal directory opens, without a cursor line.
+rm editor.log
+exec journal open
+cmpenv editor.log want-dir.log
 
 -- config.toml --
 journal_dir = "$WORK/journal"
@@ -82,6 +87,8 @@ create_past = true
 -- want-editor.log --
 +3
 $WORK${/}journal${/}2026${/}06-jun${/}27-sat.md
+-- want-dir.log --
+$WORK${/}journal
 -- edited.md --
 # June 27, 2026 (Saturday 16:43)
 

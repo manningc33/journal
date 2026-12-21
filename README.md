@@ -110,6 +110,7 @@ Date patterns are the ones `date +...` takes: `%Y` 2026, `%m` 06, `%d` 28, `%e` 
 ```bash
 journal today                 # open today's entry (creating it if needed)
 journal today -n              # add another entry for today (28-sun2.md, ...)
+journal open                  # the journal directory, in your editor
 journal open <date>           # a past day: yesterday, 2026-06-28, -3 (3 days ago)
 journal open <date> -n        # create that day's entry if it has none
 journal commit <msg>          # append <msg> to today's entry and git-commit it

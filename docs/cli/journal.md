@@ -21,7 +21,7 @@ Opens dated markdown entries in your editor and records them as git commits.
 * [journal config](journal_config.md)	 - Show or edit the configuration
 * [journal dir](journal_dir.md)	 - Print the journal directory
 * [journal doctor](journal_doctor.md)	 - Check that the config, journal directory, git, editor and formatter are in order
-* [journal open](journal_open.md)	 - Open the entry for any date
+* [journal open](journal_open.md)	 - Open the entry for a date, or the journal directory
 * [journal today](journal_today.md)	 - Open today's entry
 * [journal update](journal_update.md)	 - Update journal to the latest release
 * [journal version](journal_version.md)	 - Print the version

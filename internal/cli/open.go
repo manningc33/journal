@@ -32,9 +32,9 @@ var offsetRe = regexp.MustCompile(`^-(\d+)$`)
 func newOpenCmd(a App) *cobra.Command {
 	var forceNew bool
 	cmd := &cobra.Command{
-		Use:   "open <date> [-n]",
-		Short: "Open the entry for any date",
-		Long: `Opens the entry for <date>.
+		Use:   "open [date] [-n]",
+		Short: "Open the entry for a date, or the journal directory",
+		Long: `Opens the entry for <date>, or the journal directory when no date is given.
 
 <date> is one of:
   today, yesterday
@@ -45,7 +45,8 @@ A past day that has no entry is reported, not created: pass -n to create it,
 or set [open] create_past = true to always create. An entry created for a
 past day gets the [entry] header_past header, which by default has no time
 of day. Entries are never created for a future date.`,
-		Example: `  journal open yesterday
+		Example: `  journal open             the journal directory
+  journal open yesterday
   journal open 2026-06-28
   journal open -3
   journal open -3 -n   create an entry for that day, or add another to it`,
@@ -59,6 +60,13 @@ of day. Entries are never created for a future date.`,
 			return dateKeywords, cobra.ShellCompDirectiveNoFileComp
 		},
 		RunE: func(cmd *cobra.Command, raw []string) error {
+			if len(raw) == 0 {
+				cfg, err := a.config()
+				if err != nil {
+					return err
+				}
+				return editor.OpenPlain(cmd.Context(), a.Runner, cfg.Editor, a.getenv, cfg.JournalDir)
+			}
 			// Offsets look like flags, so they are set aside before pflag runs.
 			var offsets, rest []string
 			for _, arg := range raw {

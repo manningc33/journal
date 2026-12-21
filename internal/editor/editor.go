@@ -36,7 +36,7 @@ func Open(ctx context.Context, r run.Runner, cfg config.EditorConfig, getenv fun
 	return r.Interactive(ctx, name, args...)
 }
 
-// OpenPlain is for files that are not entries (a commit message, the config).
+// OpenPlain is for anything that is not an entry (a commit message, the config, the journal directory).
 func OpenPlain(ctx context.Context, r run.Runner, cfg config.EditorConfig, getenv func(string) string, file string) error {
 	name, args, err := PlainCommand(cfg, getenv, file)
 	if err != nil {

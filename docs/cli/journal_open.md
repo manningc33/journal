@@ -1,10 +1,10 @@
 ## journal open
 
-Open the entry for any date
+Open the entry for a date, or the journal directory
 
 ### Synopsis
 
-Opens the entry for <date>.
+Opens the entry for <date>, or the journal directory when no date is given.
 
 <date> is one of:
   today, yesterday
@@ -17,12 +17,13 @@ past day gets the [entry] header_past header, which by default has no time
 of day. Entries are never created for a future date.
 
 ```
-journal open <date> [-n]
+journal open [date] [-n]
 ```
 
 ### Examples
 
 ```
+  journal open             the journal directory
   journal open yesterday
   journal open 2026-06-28
   journal open -3
