@@ -40,6 +40,7 @@ An entry opens with the cursor on line 3, the first line after the header.
 ## Past and future days
 
 `journal open <date>` opens the entry for a past day.
+With no date, it opens the journal directory in your editor.
 If that day has no entry, it says so and creates nothing, so looking back through the journal never leaves empty files behind.
 To create the entry, add `-n`; to always create, set `create_past = true` under `[open]`.
 

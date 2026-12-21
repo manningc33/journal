@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -143,9 +144,19 @@ func TestOpenNewAddsVariant(t *testing.T) {
 	}
 }
 
+func TestOpenWithoutDateOpensJournalDir(t *testing.T) {
+	app, dir, fake := newApp(t)
+	if err := app.Run(context.Background(), []string{"open"}); err != nil {
+		t.Fatal(err)
+	}
+	if len(fake.Calls) != 1 || !slices.Equal(fake.Calls[0].Args, []string{dir}) {
+		t.Errorf("editor calls = %v, want one with only %s", fake.Calls, dir)
+	}
+}
+
 func TestOpenRejectsBadDates(t *testing.T) {
 	cases := map[string][]string{
-		"no date":         {},
+		"flag, no date":   {"-n"},
 		"two dates":       {"today", "yesterday"},
 		"offset and date": {"-1", "today"},
 		"word":            {"someday"},

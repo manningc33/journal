@@ -12,7 +12,7 @@ Available Commands:
   dir         Print the journal directory
   doctor      Check that the config, journal directory, git, editor and formatter are in order
   help        Help about any command
-  open        Open the entry for any date
+  open        Open the entry for a date, or the journal directory
   today       Open today's entry
   update      Update journal to the latest release
   version     Print the version
